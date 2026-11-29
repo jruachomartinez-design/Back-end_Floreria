@@ -47,6 +47,9 @@ export class User {
   @Column({ type: 'varchar', length: 255 })
   password_hash!: string;
 
+  @Column({ name: 'refresh_token_hash', type: 'varchar', length: 255, nullable: true })
+  refresh_token_hash!: string | null;
+
   @ManyToOne(() => Role, (role) => role.users, {
     nullable: false,
     onDelete: 'RESTRICT',
