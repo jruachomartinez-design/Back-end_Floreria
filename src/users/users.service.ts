@@ -148,6 +148,10 @@ export class UsersService {
     return { id, deleted: true };
   }
 
+  async updateRefreshTokenHash(userId: number, hash: string | null): Promise<void> {
+    await this.users.update(userId, { refresh_token_hash: hash });
+  }
+
   private requiredText(value: unknown, field: string): string {
     if (typeof value !== 'string') {
       throw new BadRequestException(`${field} must be a string`);
