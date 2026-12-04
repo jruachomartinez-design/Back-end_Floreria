@@ -1,3 +1,4 @@
+<!--
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useCarritoStore } from '@/stores/carrito'
@@ -655,6 +656,7 @@ onBeforeUnmount(() => {
   addTimers.clear()
 })
 </script>
+-->
 
 <template>
   <div class="catalog-page">
