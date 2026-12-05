@@ -1,19 +1,86 @@
 <script setup>
-const articulos = [
-  {
-    id: 1,
-    badge: 'CORTE SELECTO',
-    collection: 'COLECCIÓN DE AUTOR',
-    name: 'Bouquet Imperial de Rosas de Corte Fino',
-    composition:
-      'Rosas aterciopeladas de corte fino en domo tupido, lazo de satén verde esmeralda y follaje aromático de eucalipto baby blue cultivado de manera sustentable.',
-    occasion: 'Aniversario / Celebración Especial',
-    quantity: 1,
-    price: '$1,250.00',
-    image:
-      'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=900&q=85',
-  },
-]
+import { computed, onMounted, ref } from 'vue'
+import { useAuthStore } from '@/stores/auth'
+import { useCarritoStore } from '@/stores/carrito'
+import {
+  obtenerFavoritosDeUsuario,
+  agregarFavorito,
+  eliminarFavorito,
+} from '@/services/favoritosService'
+import imagenRespaldo from '@/assets/imagenes/imagenes-CatalogoVista/bouquet-rosas-red-naomi.jpg'
+
+const auth = useAuthStore()
+const carrito = useCarritoStore()
+
+const favoritosPorProducto = ref({})
+const togglingFavorito = ref(null)
+
+const priceFormatter = new Intl.NumberFormat('es-MX', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
+function formatPrice(valor) {
+  return `$${priceFormatter.format(Number(valor) || 0)}`
+}
+
+const cartCountLabel = computed(() => {
+  const total = carrito.totalPiezas
+  return `${total} ${total === 1 ? 'artículo seleccionado' : 'artículos seleccionados'} en tu bolsa`
+})
+
+function esFavorito(productId) {
+  return Boolean(favoritosPorProducto.value[productId])
+}
+
+onMounted(async () => {
+  if (!auth.estaLogueado || !auth.userId) return
+  try {
+    const favoritos = await obtenerFavoritosDeUsuario(auth.userId)
+    const mapa = {}
+    for (const fav of favoritos) {
+      const prodId = fav.productId ?? fav.product?.id
+      if (prodId) mapa[prodId] = fav.id
+    }
+    favoritosPorProducto.value = mapa
+  } catch {
+    favoritosPorProducto.value = {}
+  }
+})
+
+async function toggleFavorito(productId) {
+  if (!auth.estaLogueado || !auth.userId) return
+  if (togglingFavorito.value === productId) return
+
+  togglingFavorito.value = productId
+  try {
+    const favoriteId = favoritosPorProducto.value[productId]
+    if (favoriteId) {
+      await eliminarFavorito(favoriteId)
+      const copia = { ...favoritosPorProducto.value }
+      delete copia[productId]
+      favoritosPorProducto.value = copia
+    } else {
+      const creado = await agregarFavorito(auth.userId, productId)
+      favoritosPorProducto.value = {
+        ...favoritosPorProducto.value,
+        [productId]: creado.id,
+      }
+    }
+  } catch {
+    // Si falla el servidor, no interrumpimos la experiencia del carrito
+  } finally {
+    togglingFavorito.value = null
+  }
+}
+
+function disminuir(item) {
+  carrito.actualizarCantidad(item.id, item.cantidad - 1)
+}
+
+function aumentar(item) {
+  carrito.actualizarCantidad(item.id, item.cantidad + 1)
+}
 </script>
 
 <template>
@@ -25,7 +92,7 @@ const articulos = [
 
         <p class="cart-count">
           <span class="count-dot" aria-hidden="true"></span>
-          <span>1 artículo seleccionado en tu bolsa</span>
+          <span>{{ cartCountLabel }}</span>
         </p>
       </header>
 
@@ -33,12 +100,35 @@ const articulos = [
       <div class="cart-layout">
         <!-- Lista / Tarjeta de artículo -->
         <section class="cart-items" aria-label="Artículos en el carrito">
-          <article v-for="item in articulos" :key="item.id" class="cart-card">
+          <div v-if="carrito.productos.length === 0" class="cart-empty">
+            <h2 class="item-title">Tu carrito está vacío</h2>
+            <p class="composition-text">
+              Agrega arreglos desde el catálogo para comenzar tu pedido.
+            </p>
+            <RouterLink to="/flores" class="pay-btn">EXPLORAR CATÁLOGO</RouterLink>
+          </div>
+
+          <article v-for="item in carrito.productos" v-else :key="item.id" class="cart-card">
             <div class="item-media">
-              <img :src="item.image" :alt="item.name" />
-              <span class="item-badge">{{ item.badge }}</span>
-              <button type="button" class="fav-btn" aria-label="Guardar en favoritos">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <img :src="item.image_url || imagenRespaldo" :alt="item.name" />
+              <span class="item-badge">
+                {{ item.stock > 0 ? `${item.stock} DISPONIBLES` : 'EN BOLSA' }}
+              </span>
+              <button
+                type="button"
+                class="fav-btn"
+                :class="{ 'is-fav': esFavorito(item.id) }"
+                :disabled="togglingFavorito === item.id"
+                :aria-label="esFavorito(item.id) ? 'Quitar de favoritos' : 'Guardar en favoritos'"
+                @click="toggleFavorito(item.id)"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  :fill="esFavorito(item.id) ? 'currentColor' : 'none'"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  aria-hidden="true"
+                >
                   <path
                     stroke-linecap="round"
                     stroke-linejoin="round"
@@ -50,17 +140,24 @@ const articulos = [
 
             <div class="item-details">
               <div class="item-top-row">
-                <span class="item-collection">{{ item.collection }}</span>
-                <button type="button" class="remove-btn" aria-label="Eliminar artículo">
+                <span class="item-collection">ZANTEDESCHIA ATELIER</span>
+                <button
+                  type="button"
+                  class="remove-btn"
+                  aria-label="Eliminar artículo"
+                  @click="carrito.quitar(item.id)"
+                >
                   <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
                     <path stroke-linecap="round" d="m4 4 8 8M12 4l-8 8" />
                   </svg>
                 </button>
               </div>
 
-              <h2 class="item-title">{{ item.name }}</h2>
+              <h2 class="item-title">
+                <RouterLink :to="`/flores/${item.id}`">{{ item.name }}</RouterLink>
+              </h2>
 
-              <div class="composition-box">
+              <div v-if="item.description" class="composition-box">
                 <div class="composition-heading">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                     <circle cx="12" cy="12" r="3" />
@@ -71,21 +168,7 @@ const articulos = [
                   </svg>
                   <span>COMPOSICIÓN Y VARIEDAD</span>
                 </div>
-                <p class="composition-text">{{ item.composition }}</p>
-              </div>
-
-              <div class="occasion-row">
-                <span class="meta-label">OCASIÓN:</span>
-                <span class="occasion-pill">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      d="M12 20.5s-6.8-4.4-9-8.8C1.2 8.2 3.6 5 7 5c1.9 0 3.6 1 5 2.6C13.4 6 15.1 5 17 5c3.4 0 5.8 3.2 4 6.7-2.2 4.4-9 8.8-9 8.8Z"
-                    />
-                  </svg>
-                  <span>{{ item.occasion }}</span>
-                </span>
+                <p class="composition-text">{{ item.description }}</p>
               </div>
 
               <div class="item-divider" aria-hidden="true"></div>
@@ -94,9 +177,24 @@ const articulos = [
                 <div class="quantity-wrap">
                   <span class="meta-label">CANTIDAD:</span>
                   <div class="qty-stepper">
-                    <button type="button" class="qty-btn" aria-label="Disminuir cantidad">−</button>
-                    <span class="qty-value">{{ item.quantity }}</span>
-                    <button type="button" class="qty-btn" aria-label="Aumentar cantidad">+</button>
+                    <button
+                      type="button"
+                      class="qty-btn"
+                      aria-label="Disminuir cantidad"
+                      @click="disminuir(item)"
+                    >
+                      −
+                    </button>
+                    <span class="qty-value">{{ item.cantidad }}</span>
+                    <button
+                      type="button"
+                      class="qty-btn"
+                      aria-label="Aumentar cantidad"
+                      :disabled="item.stock > 0 && item.cantidad >= item.stock"
+                      @click="aumentar(item)"
+                    >
+                      +
+                    </button>
                   </div>
                 </div>
 
@@ -104,17 +202,12 @@ const articulos = [
                   <span class="price-caption">PRECIO POR PIEZA</span>
                   <div class="price-row">
                     <span class="price-currency">MXN</span>
-                    <span class="price-value">{{ item.price }}</span>
+                    <span class="price-value">{{ formatPrice(item.price) }}</span>
                   </div>
+                  <span class="item-subtotal-caption">
+                    Subtotal: {{ formatPrice(item.price * item.cantidad) }} MXN
+                  </span>
                 </div>
-              </div>
-
-              <div class="card-actions">
-                <RouterLink to="/flores" class="continue-link">
-                  ← Continuar<br />comprando
-                </RouterLink>
-
-                <RouterLink to="/compra/entrega" class="pay-btn">PAGAR</RouterLink>
               </div>
             </div>
           </article>
@@ -122,7 +215,27 @@ const articulos = [
 
         <!-- Barra lateral de acciones -->
         <aside class="cart-sidebar" aria-label="Opciones del carrito">
-          <button type="button" class="utility-btn restore-btn">
+          <div v-if="carrito.productos.length > 0" class="cart-summary-box">
+            <div class="summary-line">
+              <span>Piezas</span>
+              <span>{{ carrito.totalPiezas }}</span>
+            </div>
+            <div class="summary-total-line">
+              <span>Total</span>
+              <span>{{ formatPrice(carrito.total) }} MXN</span>
+            </div>
+            <RouterLink to="/compra/entrega" class="pay-btn sidebar-pay-btn">PAGAR</RouterLink>
+            <RouterLink to="/flores" class="continue-link sidebar-continue">
+              ← Continuar comprando
+            </RouterLink>
+          </div>
+
+          <button
+            type="button"
+            class="utility-btn restore-btn"
+            :disabled="!carrito.ultimoEliminado"
+            @click="carrito.restaurarUltimo"
+          >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
               <path d="M6 7h12l-1 12H7L6 7Z" />
               <path d="M9 7V5a3 3 0 1 1 6 0v2" />
@@ -130,7 +243,12 @@ const articulos = [
             <span>RESTAURAR EL ÚLTIMO ARTÍCULO</span>
           </button>
 
-          <button type="button" class="utility-btn clear-btn">
+          <button
+            type="button"
+            class="utility-btn clear-btn"
+            :disabled="carrito.productos.length === 0"
+            @click="carrito.vaciar"
+          >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
               <path d="M6 7h12l-1 12H7L6 7Z" />
               <path d="M9 7V5a3 3 0 1 1 6 0v2" />
@@ -660,5 +778,81 @@ const articulos = [
     grid-template-columns: 1fr 310px;
     gap: 2.25rem;
   }
+}
+
+.fav-btn.is-fav {
+  color: #c0392b;
+}
+
+.item-title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.item-title a:hover {
+  text-decoration: underline;
+}
+
+.item-subtotal-caption {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.72rem;
+  color: var(--z-text-secondary);
+}
+
+.cart-empty {
+  background-color: var(--z-bg-surface);
+  border: 1px solid var(--z-border);
+  border-radius: var(--z-radius-lg);
+  padding: 3rem 1.5rem;
+  text-align: center;
+  box-shadow: var(--z-shadow-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.cart-summary-box {
+  background-color: var(--z-bg-surface);
+  border: 1px solid var(--z-border);
+  border-radius: var(--z-radius-lg);
+  padding: 1.35rem;
+  box-shadow: var(--z-shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.summary-line,
+.summary-total-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.88rem;
+  color: var(--z-text-secondary);
+}
+
+.summary-total-line {
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--z-border);
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--z-accent-forest);
+}
+
+.sidebar-pay-btn {
+  width: 100%;
+  text-align: center;
+}
+
+.sidebar-continue {
+  text-align: center;
+}
+
+.utility-btn:disabled,
+.qty-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 </style>

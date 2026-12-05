@@ -1,19 +1,147 @@
 <script setup>
-const resumenArticulo = {
-  badge: 'EDICIÓN ATELIER',
-  name: 'Rosas Red Naomi',
-  detail: '24 tallos botón extra grande',
-  quantity: 1,
-  price: '$1,250.00',
-  image:
-    'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=400&q=85',
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import { useCarritoStore } from '@/stores/carrito'
+import { obtenerDireccionesDeUsuario } from '@/services/direccionesService'
+import imagenRespaldo from '@/assets/imagenes/imagenes-CatalogoVista/bouquet-rosas-red-naomi.jpg'
+
+const ATELIER_DIRECCION = {
+  street: 'Blvd. Independencia',
+  number: '1420',
+  neighborhood: 'Campestre',
+  city: 'Torreón',
 }
+
+const COSTO_ENVIO_DOMICILIO = 120
 
 const franjasHorarias = [
   'Tarde: 14:00 — 19:00 hrs',
   'Mañana: 09:00 — 13:00 hrs',
   'Express: 11:00 — 14:00 hrs',
 ]
+
+function obtenerFechaHoyISO() {
+  const ahora = new Date()
+  const y = ahora.getFullYear()
+  const m = String(ahora.getMonth() + 1).padStart(2, '0')
+  const d = String(ahora.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+const router = useRouter()
+const auth = useAuthStore()
+const carrito = useCarritoStore()
+
+const hoyISO = obtenerFechaHoyISO()
+const prev = carrito.datosEntrega
+
+const modalidad = ref(prev?.modalidad || 'atelier')
+const direccionesGuardadas = ref([])
+const customerAddressIdSeleccionado = ref(prev?.customerAddressId ?? null)
+
+const direccion = reactive({
+  street: prev?.modalidad === 'domicilio' ? prev.delivery_street || '' : '',
+  number: prev?.modalidad === 'domicilio' ? prev.delivery_number || '' : '',
+  neighborhood: prev?.modalidad === 'domicilio' ? prev.delivery_neighborhood || '' : '',
+  city: prev?.modalidad === 'domicilio' ? prev.delivery_city || 'Torreón' : 'Torreón',
+})
+
+const fechaEntrega = ref(prev?.fechaEntrega || hoyISO)
+const franjaHoraria = ref(prev?.franjaHoraria || franjasHorarias[0])
+const error = ref('')
+
+const priceFormatter = new Intl.NumberFormat('es-MX', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
+function formatPrice(valor) {
+  return `$${priceFormatter.format(Number(valor) || 0)}`
+}
+
+const costoEnvio = computed(() =>
+  modalidad.value === 'domicilio' ? COSTO_ENVIO_DOMICILIO : 0,
+)
+
+const totalPagar = computed(() => carrito.total + costoEnvio.value)
+
+const itemCountLabel = computed(() => {
+  const total = carrito.totalPiezas
+  return `${total} ${total === 1 ? 'Ítem' : 'Ítems'}`
+})
+
+onMounted(async () => {
+  if (!auth.estaLogueado || !auth.userId) return
+  try {
+    const lista = await obtenerDireccionesDeUsuario(auth.userId)
+    direccionesGuardadas.value = lista.filter((ca) => ca.address)
+  } catch {
+    direccionesGuardadas.value = []
+  }
+})
+
+function seleccionarDireccionGuardada(ca) {
+  customerAddressIdSeleccionado.value = ca.id
+  direccion.street = ca.address.street || ''
+  direccion.number = ca.address.number || ''
+  direccion.neighborhood = ca.address.neighborhood || ''
+  direccion.city = ca.address.city || ''
+  error.value = ''
+}
+
+function alEditarCampoDireccion() {
+  customerAddressIdSeleccionado.value = null
+}
+
+function continuarAPago() {
+  error.value = ''
+
+  if (carrito.productos.length === 0) {
+    error.value = 'Tu carrito está vacío. Agrega al menos un arreglo antes de continuar.'
+    return
+  }
+
+  if (!fechaEntrega.value) {
+    error.value = 'Selecciona una fecha de entrega.'
+    return
+  }
+
+  let street = ATELIER_DIRECCION.street
+  let number = ATELIER_DIRECCION.number
+  let neighborhood = ATELIER_DIRECCION.neighborhood
+  let city = ATELIER_DIRECCION.city
+
+  if (modalidad.value === 'domicilio') {
+    street = direccion.street.trim()
+    number = direccion.number.trim()
+    neighborhood = direccion.neighborhood.trim()
+    city = direccion.city.trim()
+
+    if (!street || !number || !neighborhood || !city) {
+      error.value = 'Completa calle, número, colonia y ciudad para el envío a domicilio.'
+      return
+    }
+    if (number.length > 10) {
+      error.value = 'El número exterior/interior no debe exceder 10 caracteres.'
+      return
+    }
+  }
+
+  carrito.guardarDatosEntrega({
+    modalidad: modalidad.value,
+    fechaEntrega: fechaEntrega.value,
+    franjaHoraria: franjaHoraria.value,
+    costoEnvio: costoEnvio.value,
+    customerAddressId: modalidad.value === 'domicilio' ? customerAddressIdSeleccionado.value : null,
+    delivery_street: street,
+    delivery_number: number,
+    delivery_neighborhood: neighborhood,
+    delivery_city: city,
+  })
+
+  router.push({ name: 'compra-pago' })
+}
 </script>
 
 <template>
@@ -29,21 +157,142 @@ const franjasHorarias = [
             </p>
           </header>
 
-          <!-- Tarjeta Recoger en Atelier -->
-          <section class="delivery-card atelier-card" aria-label="Recoger en Atelier">
-            <div class="card-heading-row">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M4 10V6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5V10M3 10h18v1.5a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-6 0V10ZM5 13.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5.5"
-                />
-              </svg>
-              <h2>Recoger en Atelier</h2>
+          <!-- Selector de modalidad: Recoger en Atelier vs Envío a Domicilio -->
+          <div class="delivery-modes" role="radiogroup" aria-label="Modalidad de entrega">
+            <button
+              type="button"
+              class="delivery-card atelier-card mode-card"
+              :class="{ 'is-active': modalidad === 'atelier' }"
+              @click="modalidad = 'atelier'"
+            >
+              <div class="card-heading-row">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M4 10V6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5V10M3 10h18v1.5a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-6 0V10ZM5 13.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5.5"
+                  />
+                </svg>
+                <h2>Recoger en Atelier</h2>
+              </div>
+
+              <p class="atelier-address">Blvd. Independencia #1420, Col. Campestre, Torreón.</p>
+              <p class="atelier-note">Sin costo adicional ($0.00 MXN).</p>
+            </button>
+
+            <button
+              type="button"
+              class="delivery-card atelier-card mode-card"
+              :class="{ 'is-active': modalidad === 'domicilio' }"
+              @click="modalidad = 'domicilio'"
+            >
+              <div class="card-heading-row">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M3 7h11v10H3V7Zm11 3h4l3 3v4h-7v-7ZM7 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm10 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"
+                  />
+                </svg>
+                <h2>Envío a Domicilio</h2>
+              </div>
+
+              <p class="atelier-address">Entrega climatizada en Torreón y La Laguna.</p>
+              <p class="atelier-note">$120.00 MXN por envío protegido.</p>
+            </button>
+          </div>
+
+          <!-- Dirección de entrega (solo si elige domicilio) -->
+          <section
+            v-if="modalidad === 'domicilio'"
+            class="delivery-card schedule-card"
+            aria-label="Dirección de envío"
+          >
+            <div class="schedule-header">
+              <div class="schedule-heading">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11Z"
+                  />
+                  <circle cx="12" cy="10" r="2.2" />
+                </svg>
+                <h2>Dirección de Entrega</h2>
+              </div>
+              <span class="freshness-label">Requerida para el envío</span>
             </div>
 
-            <p class="atelier-address">Blvd. Independencia #1420, Col. Campestre.</p>
-            <p class="atelier-note">Sin costo adicional.</p>
+            <div v-if="direccionesGuardadas.length > 0" class="saved-addresses">
+              <span class="field-label">TUS DIRECCIONES GUARDADAS</span>
+              <div class="saved-addresses-list">
+                <button
+                  v-for="ca in direccionesGuardadas"
+                  :key="ca.id"
+                  type="button"
+                  class="saved-addr-btn"
+                  :class="{ 'is-active': customerAddressIdSeleccionado === ca.id }"
+                  @click="seleccionarDireccionGuardada(ca)"
+                >
+                  {{ ca.address.street }} #{{ ca.address.number }}, {{ ca.address.neighborhood }},
+                  {{ ca.address.city }}
+                </button>
+              </div>
+            </div>
+
+            <div class="schedule-grid">
+              <div class="field-group">
+                <label for="dir-calle" class="field-label">CALLE *</label>
+                <input
+                  id="dir-calle"
+                  v-model="direccion.street"
+                  type="text"
+                  maxlength="100"
+                  placeholder="Ej. Blvd. Independencia"
+                  class="field-control"
+                  @input="alEditarCampoDireccion"
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="dir-numero" class="field-label">NÚMERO *</label>
+                <input
+                  id="dir-numero"
+                  v-model="direccion.number"
+                  type="text"
+                  maxlength="10"
+                  placeholder="Ej. 1420"
+                  class="field-control"
+                  @input="alEditarCampoDireccion"
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="dir-colonia" class="field-label">COLONIA *</label>
+                <input
+                  id="dir-colonia"
+                  v-model="direccion.neighborhood"
+                  type="text"
+                  maxlength="80"
+                  placeholder="Ej. Campestre"
+                  class="field-control"
+                  @input="alEditarCampoDireccion"
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="dir-ciudad" class="field-label">CIUDAD *</label>
+                <input
+                  id="dir-ciudad"
+                  v-model="direccion.city"
+                  type="text"
+                  maxlength="60"
+                  placeholder="Ej. Torreón"
+                  class="field-control"
+                  @input="alEditarCampoDireccion"
+                />
+              </div>
+            </div>
           </section>
 
           <!-- Tarjeta Horario & Fecha -->
@@ -65,10 +314,10 @@ const franjasHorarias = [
                 <label for="fecha-entrega" class="field-label">FECHA DE ENTREGA *</label>
                 <input
                   id="fecha-entrega"
-                  type="text"
-                  value="11 / 10 / 2026"
+                  v-model="fechaEntrega"
+                  type="date"
+                  :min="hoyISO"
                   class="field-control"
-                  readonly
                 />
                 <p class="field-hint field-hint-warm">
                   Entregas el mismo día ordenando antes de las 13:00 hrs
@@ -78,7 +327,7 @@ const franjasHorarias = [
               <div class="field-group">
                 <label for="franja-horaria" class="field-label">FRANJA HORARIA PREFERIDA *</label>
                 <div class="select-wrap">
-                  <select id="franja-horaria" class="field-control field-select">
+                  <select id="franja-horaria" v-model="franjaHoraria" class="field-control field-select">
                     <option v-for="franja in franjasHorarias" :key="franja" :value="franja">
                       {{ franja }}
                     </option>
@@ -91,6 +340,8 @@ const franjasHorarias = [
             </div>
           </section>
 
+          <p v-if="error" class="delivery-error" role="alert">{{ error }}</p>
+
           <!-- Acciones inferiores -->
           <div class="delivery-actions">
             <RouterLink to="/carrito" class="back-link">
@@ -100,12 +351,17 @@ const franjasHorarias = [
               <span>Volver a Revisar Carrito</span>
             </RouterLink>
 
-            <RouterLink to="/compra/pago" class="next-btn">
+            <button
+              type="button"
+              class="next-btn"
+              :disabled="carrito.productos.length === 0"
+              @click="continuarAPago"
+            >
               <span>Continuar a Método de Pago</span>
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 8h10m0 0L9 4m4 4-4 4" />
               </svg>
-            </RouterLink>
+            </button>
           </div>
         </div>
 
@@ -114,43 +370,55 @@ const franjasHorarias = [
           <div class="summary-card">
             <div class="summary-header">
               <h2>Resumen del Pedido</h2>
-              <span class="item-count-pill">1 Ítem</span>
+              <span class="item-count-pill">{{ itemCountLabel }}</span>
             </div>
 
-            <div class="summary-item">
-              <div class="summary-thumb">
-                <img :src="resumenArticulo.image" :alt="resumenArticulo.name" />
-              </div>
+            <div v-if="carrito.productos.length === 0" class="summary-empty">
+              <p>No tienes artículos en tu carrito.</p>
+              <RouterLink to="/flores" class="back-link">Ir al catálogo</RouterLink>
+            </div>
 
-              <div class="summary-item-info">
-                <span class="summary-eyebrow">{{ resumenArticulo.badge }}</span>
-                <h3 class="summary-item-name">{{ resumenArticulo.name }}</h3>
-                <p class="summary-item-detail">{{ resumenArticulo.detail }}</p>
+            <template v-else>
+              <div v-for="item in carrito.productos" :key="item.id" class="summary-item">
+                <div class="summary-thumb">
+                  <img :src="item.image_url || imagenRespaldo" :alt="item.name" />
+                </div>
 
-                <div class="summary-item-meta">
-                  <span class="summary-qty">Cant: {{ resumenArticulo.quantity }}</span>
-                  <span class="summary-item-price">
-                    {{ resumenArticulo.price }} <span class="summary-currency">MXN</span>
-                  </span>
+                <div class="summary-item-info">
+                  <span class="summary-eyebrow">ZANTEDESCHIA ATELIER</span>
+                  <h3 class="summary-item-name">{{ item.name }}</h3>
+                  <p v-if="item.description" class="summary-item-detail">{{ item.description }}</p>
+
+                  <div class="summary-item-meta">
+                    <span class="summary-qty">Cant: {{ item.cantidad }}</span>
+                    <span class="summary-item-price">
+                      {{ formatPrice(item.price * item.cantidad) }}
+                      <span class="summary-currency">MXN</span>
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
+            </template>
 
             <div class="summary-breakdown">
               <div class="breakdown-row">
                 <span>Subtotal Flores</span>
-                <span class="breakdown-value">$1,250.00 MXN</span>
+                <span class="breakdown-value">{{ formatPrice(carrito.total) }} MXN</span>
               </div>
 
               <div class="breakdown-row">
                 <span class="breakdown-with-icon">
-                  <span>Envío Climatizado Torreón</span>
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-                    <circle cx="8" cy="8" r="6.5" />
-                    <path stroke-linecap="round" d="M8 7.2v3.6M8 5.2h.01" />
-                  </svg>
+                  <span>
+                    {{
+                      modalidad === 'domicilio'
+                        ? 'Envío Climatizado Torreón'
+                        : 'Recolección en Atelier'
+                    }}
+                  </span>
                 </span>
-                <span class="breakdown-value">$120.00 MXN</span>
+                <span :class="modalidad === 'domicilio' ? 'breakdown-value' : 'breakdown-free'">
+                  {{ modalidad === 'domicilio' ? `${formatPrice(costoEnvio)} MXN` : 'Sin costo' }}
+                </span>
               </div>
 
               <div class="breakdown-row">
@@ -166,7 +434,7 @@ const franjasHorarias = [
               </div>
 
               <div class="total-amount-block">
-                <span class="total-amount">$1,370.00</span>
+                <span class="total-amount">{{ formatPrice(totalPagar) }}</span>
                 <span class="total-currency">MXN</span>
               </div>
             </div>
@@ -757,5 +1025,80 @@ const franjasHorarias = [
     position: sticky;
     top: 1.5rem;
   }
+}
+
+.delivery-modes {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@media (min-width: 640px) {
+  .delivery-modes {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.mode-card {
+  text-align: left;
+  cursor: pointer;
+  border: 1.5px solid var(--z-border);
+  transition: border-color var(--z-transition), box-shadow var(--z-transition);
+}
+
+.mode-card.is-active {
+  border-color: var(--z-accent-forest);
+  box-shadow: 0 6px 22px rgba(23, 51, 34, 0.1);
+}
+
+.saved-addresses {
+  margin-bottom: 1.15rem;
+}
+
+.saved-addresses-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.45rem;
+}
+
+.saved-addr-btn {
+  background-color: var(--z-bg-input);
+  border: 1px solid var(--z-border-strong);
+  border-radius: var(--z-radius-sm);
+  padding: 0.45rem 0.75rem;
+  font-size: 0.78rem;
+  color: var(--z-text-primary);
+  cursor: pointer;
+  text-align: left;
+}
+
+.saved-addr-btn.is-active {
+  border-color: var(--z-accent-forest);
+  background-color: var(--z-accent-forest);
+  color: #ffffff;
+}
+
+.delivery-error {
+  margin: 0;
+  color: #8b2635;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.summary-empty {
+  padding: 1.25rem 0;
+  font-size: 0.85rem;
+  color: var(--z-text-secondary);
+}
+
+.next-btn {
+  border: none;
+  cursor: pointer;
+}
+
+.next-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 </style>

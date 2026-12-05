@@ -254,6 +254,10 @@
 
 
 <script setup>
+  import chicasChambeadoras from '@/assets/imagenes/imagenes-NosotrosVista/chicas-chambeadoras.png'
+  import macetaBlanca from '@/assets/imagenes/imagenes-NosotrosVista/maceta-blanca.png'
+  import manosConArreglo from '@/assets/imagenes/imagenes-NosotrosVista/manos-con-arreglo.png'
+  import preparandoArreglo from '@/assets/imagenes/imagenes-NosotrosVista/preparando-arreglo.png'
 </script>
 
 <style scoped>
@@ -510,13 +514,6 @@
 
 }
 </style>
-
-<script setup>
-  import chicasChambeadoras from '@/assets/imagenes/imagenes-NosotrosVista/chicas-chambeadoras.png'
-  import macetaBlanca from '@/assets/imagenes/imagenes-NosotrosVista/maceta-blanca.png'
-  import manosConArreglo from '@/assets/imagenes/imagenes-NosotrosVista/manos-con-arreglo.png'
-  import preparandoArreglo from '@/assets/imagenes/imagenes-NosotrosVista/preparando-arreglo.png'
-</script>
 
 
 

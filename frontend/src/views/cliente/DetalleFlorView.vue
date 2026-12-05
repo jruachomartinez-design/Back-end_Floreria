@@ -1,224 +1,264 @@
 <script setup>
-const IMG_ROJO =
-  'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=900&q=85'
-const IMG_ROSA =
-  'https://images.unsplash.com/photo-1520763185298-1b434c919102?auto=format&fit=crop&w=900&q=85'
-const IMG_BLANCO =
-  'https://images.unsplash.com/photo-1526047932273-341f2a7631f9?auto=format&fit=crop&w=900&q=85'
-const IMG_GIRASOLES =
-  'https://images.unsplash.com/photo-1597848212624-a19eb35e2651?auto=format&fit=crop&w=900&q=85'
-const IMG_PEONIAS =
-  'https://images.unsplash.com/photo-1513201099705-a9746e1e201f?auto=format&fit=crop&w=900&q=85'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import { useCarritoStore } from '@/stores/carrito'
+import { obtenerProductoPorId, obtenerProductos } from '@/services/productosService'
+import { obtenerCategorias } from '@/services/categoriasService'
+import {
+  obtenerFavoritosDeUsuario,
+  agregarFavorito,
+  eliminarFavorito,
+} from '@/services/favoritosService'
+import imagenRespaldo from '@/assets/imagenes/imagenes-CatalogoVista/bouquet-rosas-red-naomi.jpg'
 
-const producto = {
-  id: 2,
-  name: 'Bouquet Imperial de Rosas de Corte Fino',
-  stemBadge: 'TALLO DE EXPORTACIÓN 70CM',
-  description:
-    'Arreglo icónico confeccionado con 24 tallos selectos de botón extragrande, follaje silvestre de eucalipto dólar y sellado con lazo suntuoso de satén verde esmeralda. Sus notas aromáticas evocan rocío matinal, tierra viva y una presencia señorial insuperable para momentos memorables.',
-  specs: 'Altura: ~65 - 70 cm • Aroma: Intenso Dulce • Vida en Florero: 8–10 Días',
-  price: '$1,250.00',
-  image: IMG_ROJO,
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+const carrito = useCarritoStore()
+
+const producto = ref(null)
+const categorias = ref([])
+const obrasRelacionadas = ref([])
+const cantidad = ref(1)
+const cargando = ref(true)
+const error = ref('')
+const agregado = ref(false)
+const addedRelated = ref({})
+const favoritosPorProducto = ref({})
+const togglingFavorito = ref(null)
+
+let mainAddedTimer = null
+const relatedTimers = new Map()
+
+const priceFormatter = new Intl.NumberFormat('es-MX', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
+function formatPrice(precio) {
+  return `$${priceFormatter.format(Number(precio || 0))}`
 }
 
-const miniaturas = [
-  { id: 'carmesi', label: 'Carmesí Real', image: IMG_ROJO, activa: true },
-  { id: 'rosa', label: 'Rosa Empolvado', image: IMG_ROSA, activa: false },
-  { id: 'blanco', label: 'Blanco Marfil', image: IMG_BLANCO, activa: false },
-]
+function esFavorito(productId) {
+  return Boolean(favoritosPorProducto.value[productId])
+}
 
-const categoriasRecomendadas = [
-  { label: 'ANIVERSARIO', activa: true },
-  { label: 'CUMPLEAÑOS', activa: false },
-  { label: 'AGRADECIMIENTO', activa: false },
-  { label: 'AMOR INCONDICIONAL', activa: false },
-]
+async function cargarDetalle(id) {
+  cargando.value = true
+  error.value = ''
+  cantidad.value = 1
+  agregado.value = false
 
-const obrasRelacionadas = [
-  {
-    id: 1,
-    badge: 'LO MÁS VENDIDO',
-    badgeTone: 'light',
-    collection: 'COLECCIÓN NUPCIAL',
-    name: 'Ramo Nupcial Bianca',
-    description:
-      'Callas holandesas blancas puras, rosas inglesas de jardín y finos acentos de eucalipto perla.',
-    price: '$1,650.00',
-    image_url: IMG_BLANCO,
+  try {
+    const prod = await obtenerProductoPorId(id)
+    producto.value = prod
+
+    const [resProductos, resCategorias] = await Promise.allSettled([
+      obtenerProductos(),
+      obtenerCategorias(),
+    ])
+
+    if (resProductos.status === 'fulfilled' && Array.isArray(resProductos.value)) {
+      const catId = Number(prod.categoryId ?? prod.category?.id)
+      const otros = resProductos.value.filter((p) => p.is_active !== false && p.id !== prod.id)
+      const mismaCategoria = otros.filter(
+        (p) => Number(p.categoryId ?? p.category?.id) === catId,
+      )
+      const resto = otros.filter((p) => Number(p.categoryId ?? p.category?.id) !== catId)
+      obrasRelacionadas.value = [...mismaCategoria, ...resto].slice(0, 3)
+    } else {
+      obrasRelacionadas.value = []
+    }
+
+    if (resCategorias.status === 'fulfilled' && Array.isArray(resCategorias.value)) {
+      categorias.value = resCategorias.value
+    } else {
+      categorias.value = []
+    }
+
+    if (auth.estaLogueado && auth.userId) {
+      try {
+        const favoritos = await obtenerFavoritosDeUsuario(auth.userId)
+        const mapa = {}
+        for (const fav of favoritos) {
+          const prodId = fav.productId ?? fav.product?.id
+          if (prodId) mapa[prodId] = fav.id
+        }
+        favoritosPorProducto.value = mapa
+      } catch {
+        favoritosPorProducto.value = {}
+      }
+    } else {
+      favoritosPorProducto.value = {}
+    }
+  } catch (err) {
+    producto.value = null
+    error.value =
+      err.status === 404
+        ? 'El arreglo que buscas no existe o fue retirado.'
+        : 'No pudimos cargar el detalle de este arreglo. Verifica que el servidor esté encendido.'
+  } finally {
+    cargando.value = false
+  }
+}
+
+onMounted(() => cargarDetalle(route.params.id))
+
+watch(
+  () => route.params.id,
+  (nuevoId) => {
+    if (nuevoId) cargarDetalle(nuevoId)
   },
-  {
-    id: 3,
-    badge: 'TEMPORADA',
-    badgeTone: 'warm',
-    collection: 'COMPOSICIONES EN JARRÓN',
-    name: 'Girasoles Sol de Campo',
-    description:
-      'Girasoles de cultivo sustentable combinados con manzanilla silvestre montados en jarrón...',
-    price: '$890.00',
-    image_url: IMG_GIRASOLES,
-  },
-  {
-    id: 4,
-    badge: 'EDICIÓN LIMITADA',
-    badgeTone: 'light',
-    collection: 'SOMBRERERAS DE LUJO',
-    name: 'Caja Velvet Peonías',
-    description:
-      'Caja cilíndrica marfil con peonías holandesas rosadas de temporada e hidratación oculta...',
-    price: '$1,980.00',
-    image_url: IMG_PEONIAS,
-  },
-]
+)
+
+function disminuirCantidad() {
+  if (cantidad.value > 1) {
+    cantidad.value -= 1
+  }
+}
+
+function aumentarCantidad() {
+  const max = producto.value?.stock > 0 ? producto.value.stock : 1
+  if (cantidad.value < max) {
+    cantidad.value += 1
+  }
+}
+
+function agregarPrincipalAlCarrito() {
+  if (!producto.value || producto.value.stock <= 0) return
+
+  carrito.agregar(
+    {
+      id: producto.value.id,
+      name: producto.value.name,
+      price: producto.value.price,
+      stock: producto.value.stock,
+      image_url: producto.value.image_url || imagenRespaldo,
+    },
+    cantidad.value,
+  )
+
+  agregado.value = true
+  if (mainAddedTimer) clearTimeout(mainAddedTimer)
+  mainAddedTimer = setTimeout(() => {
+    agregado.value = false
+  }, 1800)
+}
+
+function agregarRelacionadoAlCarrito(item) {
+  if (!item || item.stock <= 0) return
+
+  carrito.agregar(
+    {
+      id: item.id,
+      name: item.name,
+      price: item.price,
+      stock: item.stock,
+      image_url: item.image_url || imagenRespaldo,
+    },
+    1,
+  )
+
+  addedRelated.value[item.id] = true
+  if (relatedTimers.has(item.id)) {
+    clearTimeout(relatedTimers.get(item.id))
+  }
+  const timerId = setTimeout(() => {
+    delete addedRelated.value[item.id]
+    relatedTimers.delete(item.id)
+  }, 1500)
+  relatedTimers.set(item.id, timerId)
+}
+
+async function toggleFavorito(productId) {
+  if (!auth.estaLogueado || !auth.userId) {
+    router.push({ name: 'iniciar-sesion', query: { redirect: route.fullPath } })
+    return
+  }
+  if (togglingFavorito.value === productId) return
+
+  togglingFavorito.value = productId
+  try {
+    const favoriteId = favoritosPorProducto.value[productId]
+    if (favoriteId) {
+      await eliminarFavorito(favoriteId)
+      const copia = { ...favoritosPorProducto.value }
+      delete copia[productId]
+      favoritosPorProducto.value = copia
+    } else {
+      const creado = await agregarFavorito(auth.userId, productId)
+      favoritosPorProducto.value = {
+        ...favoritosPorProducto.value,
+        [productId]: creado.id,
+      }
+    }
+  } catch (err) {
+    error.value = err.message || 'No se pudo actualizar favoritos.'
+  } finally {
+    togglingFavorito.value = null
+  }
+}
+
+onBeforeUnmount(() => {
+  if (mainAddedTimer) clearTimeout(mainAddedTimer)
+  relatedTimers.forEach((timerId) => clearTimeout(timerId))
+  relatedTimers.clear()
+})
 </script>
 
 <template>
   <div class="detail-page">
     <div class="detail-container">
-      <!-- 1. SECCIÓN PRINCIPAL DEL PRODUCTO -->
-      <section class="product-hero" aria-label="Detalle del arreglo floral">
-        <!-- Galería izquierda -->
-        <div class="gallery-column">
-          <div class="main-image-frame">
-            <img :src="producto.image" :alt="producto.name" />
+      <section v-if="cargando" class="detail-state" aria-label="Cargando detalle">
+        <p>Cargando detalle del arreglo...</p>
+      </section>
 
-            <span class="stem-badge">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                <circle cx="12" cy="12" r="9" />
-                <path stroke-linecap="round" d="M12 7v5l3 2" />
-              </svg>
-              <span>{{ producto.stemBadge }}</span>
-            </span>
-
-            <button type="button" class="fav-btn" aria-label="Agregar a favoritos">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M12 20.5s-6.8-4.4-9-8.8C1.2 8.2 3.6 5 7 5c1.9 0 3.6 1 5 2.6C13.4 6 15.1 5 17 5c3.4 0 5.8 3.2 4 6.7-2.2 4.4-9 8.8-9 8.8Z"
-                />
-              </svg>
-            </button>
-
-            <button type="button" class="gallery-arrow arrow-prev" aria-label="Tonalidad anterior">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="m10 3.5-4.5 4.5 4.5 4.5" />
-              </svg>
-            </button>
-
-            <button type="button" class="gallery-arrow arrow-next" aria-label="Siguiente tonalidad">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="m6 3.5 4.5 4.5-4.5 4.5" />
-              </svg>
-            </button>
-          </div>
-
-          <div class="thumbnails-grid" role="list" aria-label="Variantes de color">
-            <button
-              v-for="miniatura in miniaturas"
-              :key="miniatura.id"
-              type="button"
-              class="thumb-card"
-              :class="{ 'is-active': miniatura.activa }"
-            >
-              <img :src="miniatura.image" :alt="miniatura.label" loading="lazy" />
-              <span class="thumb-label">{{ miniatura.label }}</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Información y compra derecha -->
-        <div class="info-column">
-          <h1 class="product-title">{{ producto.name }}</h1>
-
-          <div class="description-section">
-            <span class="section-eyebrow">DESCRIPCIÓN BOTÁNICA</span>
-
-            <div class="description-card">
-              <p class="description-text">{{ producto.description }}</p>
-              <p class="description-specs">{{ producto.specs }}</p>
-            </div>
-          </div>
-
-          <div class="purchase-card">
-            <div class="price-group">
-              <span class="purchase-label">PRECIO</span>
-              <div class="price-row">
-                <span class="price-value">{{ producto.price }}</span>
-                <span class="price-currency">MXN</span>
-              </div>
-            </div>
-
-            <div class="quantity-group">
-              <span class="purchase-label">CANTIDAD</span>
-              <div class="qty-stepper">
-                <button type="button" class="qty-btn" aria-label="Disminuir cantidad">−</button>
-                <span class="qty-value">1</span>
-                <button type="button" class="qty-btn" aria-label="Aumentar cantidad">+</button>
-              </div>
-            </div>
-          </div>
-
-          <button type="button" class="add-to-cart-btn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-              <path d="M6 7h12l-1 12H7L6 7Z" />
-              <path d="M9 7V5a3 3 0 1 1 6 0v2" />
-            </svg>
-            <span>AÑADIR AL CARRITO</span>
+      <section v-else-if="error || !producto" class="detail-state" aria-label="Error al cargar">
+        <p>{{ error || 'No encontramos este arreglo.' }}</p>
+        <div class="detail-state-actions">
+          <button
+            type="button"
+            class="add-to-cart-btn detail-retry-btn"
+            @click="cargarDetalle(route.params.id)"
+          >
+            Reintentar
           </button>
-
-          <div class="categories-section">
-            <span class="section-eyebrow">CATEGORÍAS RECOMENDADAS</span>
-            <div class="category-chips">
-              <button
-                v-for="categoria in categoriasRecomendadas"
-                :key="categoria.label"
-                type="button"
-                class="category-pill"
-                :class="{ 'is-active': categoria.activa }"
-              >
-                {{ categoria.label }}
-              </button>
-            </div>
-          </div>
+          <RouterLink to="/flores" class="detail-back-link">Volver al catálogo</RouterLink>
         </div>
       </section>
 
-      <!-- 2. SEPARADOR EDITORIAL -->
-      <div class="atelier-divider" role="separator">
-        <span class="divider-line"></span>
-        <span class="divider-badge">
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path
-              d="M12 3c1.6 2.1 2.2 4.1 1.7 5.7 1.6-.6 3.5-.1 5.3 1.3-2.1 1.6-4.1 2.2-5.7 1.7.6 1.6.1 3.5-1.3 5.3-1.6-2.1-2.2-4.1-1.7-5.7-1.6.6-3.5.1-5.3-1.3 2.1-1.6 4.1-2.2 5.7-1.7C10.1 6.7 10.6 4.8 12 3Z"
-            />
-          </svg>
-          <span>RECOMENDACIONES DEL ATELIER</span>
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path
-              d="M12 3c1.6 2.1 2.2 4.1 1.7 5.7 1.6-.6 3.5-.1 5.3 1.3-2.1 1.6-4.1 2.2-5.7 1.7.6 1.6.1 3.5-1.3 5.3-1.6-2.1-2.2-4.1-1.7-5.7-1.6.6-3.5.1-5.3-1.3 2.1-1.6 4.1-2.2 5.7-1.7C10.1 6.7 10.6 4.8 12 3Z"
-            />
-          </svg>
-        </span>
-        <span class="divider-line"></span>
-      </div>
+      <template v-else>
+        <!-- 1. SECCIÓN PRINCIPAL DEL PRODUCTO -->
+        <section class="product-hero" aria-label="Detalle del arreglo floral">
+          <!-- Galería izquierda -->
+          <div class="gallery-column">
+            <div class="main-image-frame">
+              <img :src="producto.image_url || imagenRespaldo" :alt="producto.name" />
 
-      <!-- 3. OBRAS FLORALES RELACIONADAS -->
-      <section class="related-section" aria-labelledby="related-heading">
-        <h2 id="related-heading" class="related-title">Obras Florales Relacionadas</h2>
-
-        <div class="related-grid">
-          <article v-for="item in obrasRelacionadas" :key="item.id" class="related-card">
-            <div class="related-media">
-              <RouterLink :to="`/flores/${item.id}`" class="related-img-link" :aria-label="item.name">
-                <img :src="item.image_url" :alt="item.name" loading="lazy" />
-              </RouterLink>
-
-              <span class="related-badge" :class="`badge-${item.badgeTone}`">
-                {{ item.badge }}
+              <span class="stem-badge">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  <path stroke-linecap="round" d="M12 7v5l3 2" />
+                </svg>
+                <span>{{ producto.stock > 0 ? `${producto.stock} DISPONIBLES` : 'AGOTADO' }}</span>
               </span>
 
-              <button type="button" class="fav-btn" aria-label="Agregar a favoritos">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <button
+                type="button"
+                class="fav-btn"
+                :class="{ 'is-fav': esFavorito(producto.id) }"
+                :disabled="togglingFavorito === producto.id"
+                :aria-label="esFavorito(producto.id) ? 'Quitar de favoritos' : 'Agregar a favoritos'"
+                @click="toggleFavorito(producto.id)"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  :fill="esFavorito(producto.id) ? 'currentColor' : 'none'"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  aria-hidden="true"
+                >
                   <path
                     stroke-linecap="round"
                     stroke-linejoin="round"
@@ -227,36 +267,209 @@ const obrasRelacionadas = [
                 </svg>
               </button>
             </div>
+          </div>
 
-            <div class="related-body">
-              <span class="related-collection">{{ item.collection }}</span>
+          <!-- Información y compra derecha -->
+          <div class="info-column">
+            <h1 class="product-title">{{ producto.name }}</h1>
 
-              <h3 class="related-name">
-                <RouterLink :to="`/flores/${item.id}`">{{ item.name }}</RouterLink>
-              </h3>
+            <div class="description-section">
+              <span class="section-eyebrow">DESCRIPCIÓN BOTÁNICA</span>
 
-              <p class="related-description">{{ item.description }}</p>
-
-              <div class="related-footer">
-                <div class="related-price-block">
-                  <span class="related-price-label">PRECIO</span>
-                  <span class="related-price-value">
-                    {{ item.price }} <span class="related-price-mxn">MXN</span>
-                  </span>
-                </div>
-
-                <button type="button" class="related-add-btn">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                    <path d="M6 7h12l-1 12H7L6 7Z" />
-                    <path d="M9 7V5a3 3 0 1 1 6 0v2" />
-                  </svg>
-                  <span>AÑADIR</span>
-                </button>
+              <div class="description-card">
+                <p class="description-text">
+                  {{ producto.description || 'Arreglo floral artesanal seleccionado en nuestro atelier.' }}
+                </p>
+                <p class="description-specs">
+                  Categoría: {{ producto.category?.name || 'General' }} • Disponibilidad:
+                  {{ producto.stock > 0 ? `${producto.stock} en existencia` : 'Agotado' }}
+                </p>
               </div>
             </div>
-          </article>
-        </div>
-      </section>
+
+            <div class="purchase-card">
+              <div class="price-group">
+                <span class="purchase-label">PRECIO</span>
+                <div class="price-row">
+                  <span class="price-value">{{ formatPrice(producto.price) }}</span>
+                  <span class="price-currency">MXN</span>
+                </div>
+              </div>
+
+              <div class="quantity-group">
+                <span class="purchase-label">CANTIDAD</span>
+                <div class="qty-stepper">
+                  <button
+                    type="button"
+                    class="qty-btn"
+                    aria-label="Disminuir cantidad"
+                    :disabled="cantidad <= 1 || producto.stock <= 0"
+                    @click="disminuirCantidad"
+                  >
+                    −
+                  </button>
+                  <span class="qty-value">{{ cantidad }}</span>
+                  <button
+                    type="button"
+                    class="qty-btn"
+                    aria-label="Aumentar cantidad"
+                    :disabled="cantidad >= producto.stock || producto.stock <= 0"
+                    @click="aumentarCantidad"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              class="add-to-cart-btn"
+              :disabled="producto.stock <= 0"
+              @click="agregarPrincipalAlCarrito"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <path d="M6 7h12l-1 12H7L6 7Z" />
+                <path d="M9 7V5a3 3 0 1 1 6 0v2" />
+              </svg>
+              <span>
+                {{
+                  producto.stock <= 0
+                    ? 'AGOTADO'
+                    : agregado
+                      ? 'AÑADIDO AL CARRITO'
+                      : 'AÑADIR AL CARRITO'
+                }}
+              </span>
+            </button>
+
+            <div v-if="categorias.length > 0" class="categories-section">
+              <span class="section-eyebrow">CATEGORÍAS RECOMENDADAS</span>
+              <div class="category-chips">
+                <RouterLink
+                  v-for="categoria in categorias"
+                  :key="categoria.id"
+                  :to="{ path: '/flores', query: { categoria: categoria.id } }"
+                  class="category-pill"
+                  :class="{
+                    'is-active':
+                      Number(categoria.id) === Number(producto.categoryId ?? producto.category?.id),
+                  }"
+                >
+                  {{ categoria.name }}
+                </RouterLink>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. SEPARADOR EDITORIAL -->
+        <template v-if="obrasRelacionadas.length > 0">
+          <div class="atelier-divider" role="separator">
+            <span class="divider-line"></span>
+            <span class="divider-badge">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path
+                  d="M12 3c1.6 2.1 2.2 4.1 1.7 5.7 1.6-.6 3.5-.1 5.3 1.3-2.1 1.6-4.1 2.2-5.7 1.7.6 1.6.1 3.5-1.3 5.3-1.6-2.1-2.2-4.1-1.7-5.7-1.6.6-3.5.1-5.3-1.3 2.1-1.6 4.1-2.2 5.7-1.7C10.1 6.7 10.6 4.8 12 3Z"
+                />
+              </svg>
+              <span>RECOMENDACIONES DEL ATELIER</span>
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path
+                  d="M12 3c1.6 2.1 2.2 4.1 1.7 5.7 1.6-.6 3.5-.1 5.3 1.3-2.1 1.6-4.1 2.2-5.7 1.7.6 1.6.1 3.5-1.3 5.3-1.6-2.1-2.2-4.1-1.7-5.7-1.6.6-3.5.1-5.3-1.3 2.1-1.6 4.1-2.2 5.7-1.7C10.1 6.7 10.6 4.8 12 3Z"
+                />
+              </svg>
+            </span>
+            <span class="divider-line"></span>
+          </div>
+
+          <!-- 3. OBRAS FLORALES RELACIONADAS -->
+          <section class="related-section" aria-labelledby="related-heading">
+            <h2 id="related-heading" class="related-title">Obras Florales Relacionadas</h2>
+
+            <div class="related-grid">
+              <article v-for="item in obrasRelacionadas" :key="item.id" class="related-card">
+                <div class="related-media">
+                  <RouterLink :to="`/flores/${item.id}`" class="related-img-link" :aria-label="item.name">
+                    <img :src="item.image_url || imagenRespaldo" :alt="item.name" loading="lazy" />
+                  </RouterLink>
+
+                  <span class="related-badge badge-light">
+                    {{ item.category?.name || 'ZANTEDESCHIA' }}
+                  </span>
+
+                  <button
+                    type="button"
+                    class="fav-btn"
+                    :class="{ 'is-fav': esFavorito(item.id) }"
+                    :disabled="togglingFavorito === item.id"
+                    :aria-label="esFavorito(item.id) ? 'Quitar de favoritos' : 'Agregar a favoritos'"
+                    @click="toggleFavorito(item.id)"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      :fill="esFavorito(item.id) ? 'currentColor' : 'none'"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      aria-hidden="true"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="M12 20.5s-6.8-4.4-9-8.8C1.2 8.2 3.6 5 7 5c1.9 0 3.6 1 5 2.6C13.4 6 15.1 5 17 5c3.4 0 5.8 3.2 4 6.7-2.2 4.4-9 8.8-9 8.8Z"
+                      />
+                    </svg>
+                  </button>
+                </div>
+
+                <div class="related-body">
+                  <span class="related-collection">
+                    {{ item.stock > 0 ? `${item.stock} DISPONIBLES` : 'AGOTADO' }}
+                  </span>
+
+                  <h3 class="related-name">
+                    <RouterLink :to="`/flores/${item.id}`">{{ item.name }}</RouterLink>
+                  </h3>
+
+                  <p class="related-description">
+                    {{ item.description || 'Composición floral artesanal de nuestro atelier.' }}
+                  </p>
+
+                  <div class="related-footer">
+                    <div class="related-price-block">
+                      <span class="related-price-label">PRECIO</span>
+                      <span class="related-price-value">
+                        {{ formatPrice(item.price) }} <span class="related-price-mxn">MXN</span>
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      class="related-add-btn"
+                      :disabled="item.stock <= 0"
+                      @click="agregarRelacionadoAlCarrito(item)"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                        <path d="M6 7h12l-1 12H7L6 7Z" />
+                        <path d="M9 7V5a3 3 0 1 1 6 0v2" />
+                      </svg>
+                      <span>
+                        {{
+                          item.stock <= 0
+                            ? 'AGOTADO'
+                            : addedRelated[item.id]
+                              ? 'AÑADIDO'
+                              : 'AÑADIR'
+                        }}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </section>
+        </template>
+      </template>
     </div>
   </div>
 </template>
@@ -938,5 +1151,43 @@ const obrasRelacionadas = [
     grid-template-columns: repeat(3, 1fr);
     gap: 1.6rem;
   }
+}
+
+.fav-btn.is-fav {
+  color: #c0392b;
+}
+
+.category-pill {
+  text-decoration: none;
+}
+
+.detail-state {
+  text-align: center;
+  padding: 4rem 1.5rem;
+  background-color: var(--z-bg-surface);
+  border: 1px solid var(--z-border);
+  border-radius: 12px;
+  color: var(--z-text-secondary);
+}
+
+.detail-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+.detail-retry-btn {
+  width: auto;
+  padding: 0.75rem 1.5rem;
+}
+
+.detail-back-link {
+  color: var(--z-accent-forest);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: underline;
 }
 </style>

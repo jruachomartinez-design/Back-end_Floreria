@@ -1,50 +1,20 @@
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useAuthStore } from '@/stores/auth'
 import { useCarritoStore } from '@/stores/carrito'
+import { obtenerFavoritosDeUsuario, eliminarFavorito } from '@/services/favoritosService'
+import { obtenerCategorias } from '@/services/categoriasService'
+import { normalizarProducto } from '@/services/productosService'
+import imagenRespaldo from '@/assets/imagenes/imagenes-CatalogoVista/bouquet-rosas-red-naomi.jpg'
 
-import ramoNupcialBlanca from '@/assets/imagenes/imagenes-CatalogoVista/ramo-nupcial-bianca.jpg'
-import bouquetRosasRedNaomi from '@/assets/imagenes/imagenes-CatalogoVista/bouquet-rosas-red-naomi.jpg'
-import jarronGirasolesSilvestres from '@/assets/imagenes/imagenes-CatalogoVista/jarron-girasoles-silvestres.jpg'
-
+const auth = useAuthStore()
 const carrito = useCarritoStore()
 
-// Datos iniciales de muestra; luego se reemplazarán con GET /product-favorites
-const favoritos = ref([
-  {
-    id: 1,
-    badge: 'LO MÁS VENDIDO',
-    collection: 'COLECCIÓN NUPCIAL',
-    detail: '18 TALLOS SELECTOS',
-    name: 'Colección Nupcial Blanca',
-    description:
-      'Callas holandesas blancas, rosas inglesas de jardín y finos follajes de eucalipto baby blue..',
-    price: 1650,
-    image_url: ramoNupcialBlanca,
-  },
-  {
-    id: 2,
-    badge: 'EDICIÓN ATELIER',
-    collection: 'ROSAS DE EXPORTACIÓN',
-    detail: '24 TALLOS BOTÓN GRANDE',
-    name: 'Rosas de Exportación Red Naomi',
-    description:
-      'Bouquet de 24 rosas rojas aterciopeladas de botón extra grande con hidratación prolongada',
-    price: 1250,
-    image_url: bouquetRosasRedNaomi,
-  },
-  {
-    id: 3,
-    badge: 'LO MÁS VENDIDO',
-    collection: 'DISEÑO EN CRISTAL',
-    detail: 'JARRÓN SOPLADO INCLUIDO',
-    name: 'Composiciones en Jarrón Silvestre',
-    description:
-      'Jarrón con girasoles de cultivo sustentable combinados con manzanilla silvestre, eucalipto...',
-    price: 890,
-    image_url: jarronGirasolesSilvestres,
-  },
-])
-
+const favoritos = ref([])
+const cargando = ref(true)
+const error = ref('')
+const eliminandoId = ref(null)
+const limpiando = ref(false)
 const addedIds = ref({})
 const addTimers = new Map()
 
@@ -62,22 +32,91 @@ function formatPrice(price) {
   return `$${priceFormatter.format(Number(price) || 0)}`
 }
 
-function quitarFavorito(id) {
-  // TODO: DELETE /product-favorites/:id
-  favoritos.value = favoritos.value.filter((item) => item.id !== id)
+async function cargarFavoritos() {
+  if (!auth.userId) {
+    favoritos.value = []
+    cargando.value = false
+    return
+  }
+
+  cargando.value = true
+  error.value = ''
+  try {
+    const [listaFavs, listaCategorias] = await Promise.all([
+      obtenerFavoritosDeUsuario(auth.userId),
+      obtenerCategorias().catch(() => []),
+    ])
+
+    const catMap = {}
+    if (Array.isArray(listaCategorias)) {
+      for (const cat of listaCategorias) {
+        catMap[cat.id] = cat.name
+      }
+    }
+
+    favoritos.value = listaFavs
+      .filter((fav) => fav.product)
+      .map((fav) => {
+        const prod = normalizarProducto(fav.product)
+        return {
+          favoriteId: fav.id,
+          id: prod.id,
+          name: prod.name,
+          description: prod.description || 'Composición floral artesanal de nuestro atelier.',
+          price: prod.price,
+          stock: prod.stock,
+          is_active: prod.is_active !== false,
+          image_url: prod.image_url || imagenRespaldo,
+          categoryName: catMap[prod.categoryId] || 'Zantedeschia',
+        }
+      })
+  } catch {
+    error.value = 'No pudimos cargar tus favoritos. Verifica que el servidor esté encendido.'
+  } finally {
+    cargando.value = false
+  }
 }
 
-function limpiarLista() {
-  // TODO: eliminar todos los favoritos del usuario en backend
-  favoritos.value = []
+onMounted(cargarFavoritos)
+
+async function quitarFavorito(favoriteId) {
+  if (eliminandoId.value === favoriteId) return
+  eliminandoId.value = favoriteId
+  error.value = ''
+  try {
+    await eliminarFavorito(favoriteId)
+    favoritos.value = favoritos.value.filter((item) => item.favoriteId !== favoriteId)
+  } catch (err) {
+    error.value = err.message || 'No se pudo quitar el arreglo de favoritos.'
+  } finally {
+    eliminandoId.value = null
+  }
+}
+
+async function limpiarLista() {
+  if (favoritos.value.length === 0 || limpiando.value) return
+  limpiando.value = true
+  error.value = ''
+  try {
+    await Promise.all(favoritos.value.map((item) => eliminarFavorito(item.favoriteId)))
+    favoritos.value = []
+  } catch (err) {
+    error.value = err.message || 'Ocurrió un error al limpiar la lista de favoritos.'
+    await cargarFavoritos()
+  } finally {
+    limpiando.value = false
+  }
 }
 
 function agregarAlCarrito(item) {
+  if (item.stock <= 0 || !item.is_active) return
+
   carrito.agregar(
     {
       id: item.id,
       name: item.name,
       price: Number(item.price),
+      stock: item.stock,
       image_url: item.image_url,
     },
     1,
@@ -123,7 +162,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="clear-list-btn"
-            :disabled="favoritos.length === 0"
+            :disabled="favoritos.length === 0 || limpiando || cargando"
             @click="limpiarLista"
           >
             <svg
@@ -146,34 +185,45 @@ onBeforeUnmount(() => {
               />
               <path stroke-linecap="round" d="M10 11v5M14 11v5" />
             </svg>
-            <span>Limpiar lista</span>
+            <span>{{ limpiando ? 'Limpiando...' : 'Limpiar lista' }}</span>
           </button>
         </div>
       </header>
 
       <!-- 2. GRILLA DE FAVORITOS -->
+      <section v-if="cargando" class="favorites-empty" aria-label="Cargando favoritos">
+        <p class="empty-title">Cargando tus favoritos...</p>
+      </section>
+
+      <section v-else-if="error" class="favorites-empty" aria-label="Error al cargar favoritos">
+        <p class="empty-title">No se pudieron cargar tus favoritos</p>
+        <p class="empty-text">{{ error }}</p>
+        <button type="button" class="empty-cta" @click="cargarFavoritos">Reintentar</button>
+      </section>
+
       <section
-        v-if="favoritos.length > 0"
+        v-else-if="favoritos.length > 0"
         class="favorites-grid"
         aria-label="Arreglos guardados en favoritos"
       >
-        <article v-for="item in favoritos" :key="item.id" class="favorite-card">
+        <article v-for="item in favoritos" :key="item.favoriteId" class="favorite-card">
           <div class="card-media">
             <RouterLink :to="`/flores/${item.id}`" class="media-link" :aria-label="item.name">
               <img :src="item.image_url" :alt="item.name" loading="lazy" />
             </RouterLink>
 
-            <span v-if="item.badge" class="card-badge">{{ item.badge }}</span>
+            <span class="card-badge">{{ item.categoryName }}</span>
 
             <button
               type="button"
               class="fav-btn"
+              :disabled="eliminandoId === item.favoriteId"
               aria-label="Quitar de favoritos"
-              @click="quitarFavorito(item.id)"
+              @click="quitarFavorito(item.favoriteId)"
             >
               <svg
                 viewBox="0 0 24 24"
-                fill="none"
+                fill="currentColor"
                 stroke="currentColor"
                 stroke-width="1.8"
                 aria-hidden="true"
@@ -189,8 +239,10 @@ onBeforeUnmount(() => {
 
           <div class="card-body">
             <div class="card-meta-row">
-              <span class="meta-collection">{{ item.collection }}</span>
-              <span class="meta-detail">{{ item.detail }}</span>
+              <span class="meta-collection">{{ item.categoryName }}</span>
+              <span class="meta-detail">
+                {{ item.stock > 0 ? `${item.stock} DISPONIBLES` : 'AGOTADO' }}
+              </span>
             </div>
 
             <h2 class="card-title">
@@ -211,6 +263,7 @@ onBeforeUnmount(() => {
                 type="button"
                 class="add-cart-btn"
                 :class="{ 'is-added': addedIds[item.id] }"
+                :disabled="item.stock <= 0 || !item.is_active"
                 @click="agregarAlCarrito(item)"
               >
                 <svg
@@ -223,7 +276,15 @@ onBeforeUnmount(() => {
                   <path d="M6 7h12l-1 12H7L6 7Z" />
                   <path d="M9 7V5a3 3 0 1 1 6 0v2" />
                 </svg>
-                <span>{{ addedIds[item.id] ? 'Añadido' : 'Añadir al carrito' }}</span>
+                <span>
+                  {{
+                    item.stock <= 0 || !item.is_active
+                      ? 'Agotado'
+                      : addedIds[item.id]
+                        ? 'Añadido'
+                        : 'Añadir al carrito'
+                  }}
+                </span>
               </button>
             </div>
           </div>
@@ -232,12 +293,27 @@ onBeforeUnmount(() => {
 
       <!-- 3. ESTADO VACÍO -->
       <section v-else class="favorites-empty" aria-label="Sin arreglos guardados">
-        <p class="empty-title">No tienes arreglos guardados en favoritos.</p>
+        <p class="empty-title">
+          {{
+            auth.estaLogueado
+              ? 'No tienes arreglos guardados en favoritos.'
+              : 'Inicia sesión para guardar y ver tus favoritos.'
+          }}
+        </p>
         <p class="empty-text">
           Explora nuestra colección botánica y guarda tus composiciones predilectas para encontrarlas
           rápidamente.
         </p>
-        <RouterLink to="/flores" class="empty-cta">Explorar catálogo</RouterLink>
+        <div class="empty-actions">
+          <RouterLink
+            v-if="!auth.estaLogueado"
+            to="/iniciar-sesion?redirect=/favoritos"
+            class="empty-cta"
+          >
+            Iniciar sesión
+          </RouterLink>
+          <RouterLink to="/flores" class="empty-cta">Explorar catálogo</RouterLink>
+        </div>
       </section>
     </div>
   </div>
@@ -703,5 +779,17 @@ onBeforeUnmount(() => {
     grid-template-columns: repeat(3, 1fr);
     gap: 1.65rem;
   }
+}
+
+.favorites-page button.empty-cta {
+  border: none;
+  cursor: pointer;
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
 }
 </style>

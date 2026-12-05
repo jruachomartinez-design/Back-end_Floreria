@@ -1,40 +1,37 @@
 <script setup>
-import { computed, onBeforeUnmount, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { api } from '@/services/api'
+import { obtenerFavoritosDeUsuario } from '@/services/favoritosService'
+import { obtenerPedidosDeUsuario } from '@/services/pedidosService'
 
 import flowerShopLogo from '@/assets/imagenes/flower-shop-logo.png'
-import ramoNupcialBianca from '@/assets/imagenes/imagenes-CatalogoVista/ramo-nupcial-bianca.jpg'
-import bouquetRosasRedNaomi from '@/assets/imagenes/imagenes-CatalogoVista/bouquet-rosas-red-naomi.jpg'
-import jarronGirasolesSilvestres from '@/assets/imagenes/imagenes-CatalogoVista/jarron-girasoles-silvestres.jpg'
+import imagenRespaldo from '@/assets/imagenes/imagenes-CatalogoVista/bouquet-rosas-red-naomi.jpg'
 
 const auth = useAuthStore()
 const router = useRouter()
 
-const nombreUsuario = [
-  auth.usuario?.first_name,
-  auth.usuario?.last_name,
-  auth.usuario?.second_last_name,
-]
-  .filter(Boolean)
-  .join(' ')
-
-const nombreCortoUsuario = [auth.usuario?.first_name, auth.usuario?.last_name]
-  .filter(Boolean)
-  .join(' ')
-
-const perfil = reactive({
-  nombreCorto: nombreCortoUsuario || 'Valeria Montesinos',
-  nombreCompleto: nombreUsuario || 'Valeria Montesinos Garza',
-  telefono: auth.usuario?.phone || '+52 871 349 9021',
-  correo: auth.usuario?.email || 'valeria.montesinos@lagunaarte.com',
-  miembroNo: 'ZAN-8924',
-  ciudad: 'TORREÓN',
-  nivelCliente: 'Coleccionista Botánico',
-  entregasActivas: '1 en camino',
-  antiguedad: 'Desde Abril, 2023',
-  arreglosRecibidos: '14 Creaciones',
+const nombreCompleto = computed(() => {
+  const texto = [
+    auth.usuario?.first_name,
+    auth.usuario?.last_name,
+    auth.usuario?.second_last_name,
+  ]
+    .filter(Boolean)
+    .join(' ')
+  return texto || 'Cliente Zantedeschia'
 })
+
+const nombreCorto = computed(() => {
+  const texto = [auth.usuario?.first_name, auth.usuario?.last_name].filter(Boolean).join(' ')
+  return texto || 'Cliente'
+})
+
+const telefono = computed(() => auth.usuario?.phone || 'Sin teléfono registrado')
+const correo = computed(() => auth.usuario?.email || '')
+const miembroNo = computed(() => (auth.userId ? `ZAN-${auth.userId}` : '—'))
+const nivelCliente = computed(() => (auth.esAdmin ? 'Administrador' : 'Cliente Zantedeschia'))
 
 const seguridad = reactive({
   actual: '',
@@ -53,11 +50,25 @@ const avatarObjectUrl = ref(null)
 const feedbackMensaje = ref('')
 const feedbackTipo = ref('')
 
-const favoritosPreview = [
-  { id: 1, name: 'Alcatraces Holandeses', image_url: ramoNupcialBianca },
-  { id: 2, name: 'Rosas Red Naomi', image_url: bouquetRosasRedNaomi },
-  { id: 3, name: 'Jarrón Silvestre', image_url: jarronGirasolesSilvestres },
-]
+const favoritosPreview = ref([])
+const totalFavoritos = ref(0)
+const entregasActivasCount = ref(0)
+const totalPedidos = ref(0)
+const cargandoDatos = ref(false)
+
+const entregasActivasLabel = computed(() =>
+  entregasActivasCount.value === 1
+    ? '1 en proceso'
+    : `${entregasActivasCount.value} en proceso`,
+)
+
+const totalPedidosLabel = computed(() =>
+  totalPedidos.value === 1 ? '1 Pedido' : `${totalPedidos.value} Pedidos`,
+)
+
+const totalFavoritosLabel = computed(() =>
+  totalFavoritos.value === 1 ? '1 Guardado' : `${totalFavoritos.value} Guardados`,
+)
 
 const criteriosSeguridad = computed(() => [
   {
@@ -77,6 +88,37 @@ const criteriosSeguridad = computed(() => [
   },
 ])
 
+onMounted(async () => {
+  if (!auth.estaLogueado || !auth.userId) return
+
+  cargandoDatos.value = true
+  try {
+    const [resFavs, resPedidos] = await Promise.allSettled([
+      obtenerFavoritosDeUsuario(auth.userId),
+      obtenerPedidosDeUsuario(auth.userId),
+    ])
+
+    if (resFavs.status === 'fulfilled' && Array.isArray(resFavs.value)) {
+      const conProducto = resFavs.value.filter((f) => f.product)
+      totalFavoritos.value = conProducto.length
+      favoritosPreview.value = conProducto.slice(0, 3).map((fav) => ({
+        id: fav.product.id,
+        name: fav.product.name,
+        image_url: fav.product.image_url || imagenRespaldo,
+      }))
+    }
+
+    if (resPedidos.status === 'fulfilled' && Array.isArray(resPedidos.value)) {
+      totalPedidos.value = resPedidos.value.length
+      entregasActivasCount.value = resPedidos.value.filter(
+        (o) => o.status === 'reserved' || o.status === 'paid',
+      ).length
+    }
+  } finally {
+    cargandoDatos.value = false
+  }
+})
+
 function abrirSelectorAvatar() {
   avatarInputRef.value?.click()
 }
@@ -94,27 +136,13 @@ function onAvatarChange(event) {
 }
 
 function guardarCambios() {
-  feedbackMensaje.value = ''
-  feedbackTipo.value = ''
-
-  if (!seguridad.actual.trim()) {
-    feedbackTipo.value = 'error'
-    feedbackMensaje.value = 'Ingresa tu contraseña actual para guardar los cambios.'
-    return
-  }
-
-  if (seguridad.nueva && seguridad.nueva !== seguridad.confirmar) {
-    feedbackTipo.value = 'error'
-    feedbackMensaje.value = 'La nueva contraseña y su confirmación no coinciden.'
-    return
-  }
-
-  // TODO: PATCH /users/:id
-  feedbackTipo.value = 'ok'
-  feedbackMensaje.value = 'Cambios validados y listos para sincronizar con el backend.'
+  feedbackTipo.value = 'error'
+  feedbackMensaje.value =
+    'La edición de perfil y cambio de contraseña para clientes aún no está habilitada en el backend.'
 }
 
-function salir() {
+async function salir() {
+  await api('/auth/logout', { method: 'POST' }).catch(() => {})
   auth.cerrarSesion()
   router.push({ name: 'inicio' })
 }
@@ -129,6 +157,19 @@ onBeforeUnmount(() => {
 <template>
   <div class="profile-page">
     <div class="profile-container">
+      <div v-if="!auth.estaLogueado" class="guest-profile-banner" role="status">
+        <div>
+          <strong>Aún no has iniciado sesión</strong>
+          <p>Inicia sesión o regístrate para ver tus datos reales, favoritos y pedidos.</p>
+        </div>
+        <div class="guest-profile-actions">
+          <RouterLink to="/iniciar-sesion?redirect=/perfil" class="guest-btn-primary">
+            Iniciar sesión
+          </RouterLink>
+          <RouterLink to="/registro" class="guest-btn-secondary">Crear cuenta</RouterLink>
+        </div>
+      </div>
+
       <!-- 1. ENCABEZADO -->
       <header class="profile-header">
         <div class="profile-intro">
@@ -141,7 +182,7 @@ onBeforeUnmount(() => {
               />
               <path stroke-linecap="round" d="M12 10v10.5" />
             </svg>
-            <span>MIEMBRO ATELIER NO. {{ perfil.miembroNo }} • {{ perfil.ciudad }}</span>
+            <span>MIEMBRO ATELIER NO. {{ miembroNo }}</span>
           </p>
 
           <h1 class="profile-title">Mi Perfil &amp; Preferencias Florales</h1>
@@ -162,7 +203,7 @@ onBeforeUnmount(() => {
             </span>
             <div>
               <span class="status-kicker">NIVEL DE CLIENTE</span>
-              <strong class="status-value">{{ perfil.nivelCliente }}</strong>
+              <strong class="status-value">{{ nivelCliente }}</strong>
             </div>
           </div>
 
@@ -170,7 +211,7 @@ onBeforeUnmount(() => {
 
           <div class="status-deliveries">
             <span class="status-kicker">ENTREGAS ACTIVAS</span>
-            <strong class="status-deliveries-value">{{ perfil.entregasActivas }}</strong>
+            <strong class="status-deliveries-value">{{ entregasActivasLabel }}</strong>
           </div>
         </div>
       </header>
@@ -182,7 +223,7 @@ onBeforeUnmount(() => {
           <!-- Tarjeta de Identidad -->
           <section class="profile-card identity-card" aria-label="Resumen de cuenta">
             <div class="avatar-wrap">
-              <img :src="avatarPreview" :alt="perfil.nombreCorto" class="avatar-image" />
+              <img :src="avatarPreview" :alt="nombreCorto" class="avatar-image" />
               <button
                 type="button"
                 class="avatar-edit-btn"
@@ -208,18 +249,18 @@ onBeforeUnmount(() => {
             </div>
 
             <div class="identity-details">
-              <h2 class="identity-name">{{ perfil.nombreCorto }}</h2>
-              <p class="identity-email">{{ perfil.correo }}</p>
+              <h2 class="identity-name">{{ nombreCorto }}</h2>
+              <p class="identity-email">{{ correo }}</p>
 
               <div class="identity-stats">
                 <div class="stat-item">
-                  <span class="stat-label">ANTIGÜEDAD ATELIER</span>
-                  <strong class="stat-value">{{ perfil.antiguedad }}</strong>
+                  <span class="stat-label">FAVORITOS GUARDADOS</span>
+                  <strong class="stat-value">{{ totalFavoritosLabel }}</strong>
                 </div>
 
                 <div class="stat-item">
-                  <span class="stat-label">ARREGLOS RECIBIDOS</span>
-                  <strong class="stat-value">{{ perfil.arreglosRecibidos }}</strong>
+                  <span class="stat-label">PEDIDOS REALIZADOS</span>
+                  <strong class="stat-value">{{ totalPedidosLabel }}</strong>
                 </div>
               </div>
             </div>
@@ -250,9 +291,10 @@ onBeforeUnmount(() => {
                   <div class="soft-input-box">
                     <input
                       id="profile-fullname"
-                      v-model="perfil.nombreCompleto"
+                      :value="nombreCompleto"
                       type="text"
                       class="soft-input"
+                      readonly
                     />
                     <span class="soft-input-icon" aria-hidden="true">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -271,9 +313,10 @@ onBeforeUnmount(() => {
                   <div class="soft-input-box">
                     <input
                       id="profile-phone"
-                      v-model="perfil.telefono"
+                      :value="telefono"
                       type="tel"
                       class="soft-input"
+                      readonly
                     />
                     <span class="soft-input-icon" aria-hidden="true">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -290,16 +333,17 @@ onBeforeUnmount(() => {
                   <label for="profile-email" class="field-kicker">CORREO ELECTRÓNICO PRINCIPAL</label>
                   <span class="verified-tag">
                     <span class="verified-dot" aria-hidden="true"></span>
-                    <span>Verificado</span>
+                    <span>Sesión activa</span>
                   </span>
                 </div>
 
                 <div class="soft-input-box">
                   <input
                     id="profile-email"
-                    v-model="perfil.correo"
+                    :value="correo"
                     type="email"
                     class="soft-input"
+                    readonly
                   />
                   <span class="soft-input-icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -310,8 +354,8 @@ onBeforeUnmount(() => {
                 </div>
 
                 <p class="field-footnote">
-                  Para confirmar el cambio de correo electrónico, se solicitará tu contraseña actual
-                  más adelante.
+                  Estos datos provienen de tu sesión. Para modificarlos, el backend necesita
+                  habilitar la actualización de perfil para clientes.
                 </p>
               </div>
             </div>
@@ -324,7 +368,9 @@ onBeforeUnmount(() => {
               <RouterLink to="/favoritos" class="fav-preview-link">Explorar Favoritos →</RouterLink>
             </div>
 
-            <div class="fav-mini-grid">
+            <p v-if="cargandoDatos" class="fav-preview-empty">Cargando tus favoritos...</p>
+
+            <div v-else-if="favoritosPreview.length > 0" class="fav-mini-grid">
               <RouterLink
                 v-for="fav in favoritosPreview"
                 :key="fav.id"
@@ -337,6 +383,10 @@ onBeforeUnmount(() => {
                 <span class="fav-mini-name">{{ fav.name }}</span>
               </RouterLink>
             </div>
+
+            <p v-else class="fav-preview-empty">
+              Aún no tienes arreglos guardados en favoritos.
+            </p>
           </section>
         </div>
 
@@ -549,15 +599,15 @@ onBeforeUnmount(() => {
 
               <div class="device-info">
                 <div class="device-title-row">
-                  <strong class="device-name">MacBook Pro — Chrome Desktop</strong>
+                  <strong class="device-name">Navegador actual</strong>
                   <span class="device-badge">ACTUAL</span>
                 </div>
 
-                <p class="device-location">Torreón, Coahuila, México</p>
+                <p class="device-location">{{ correo || 'Sesión de cliente' }}</p>
 
                 <p class="device-meta">
                   <span class="device-online-dot" aria-hidden="true"></span>
-                  <span>Conectado hace 12 minutos (IP: 187.190.***.***)</span>
+                  <span>Sesión autenticada con JWT</span>
                 </p>
               </div>
             </div>
@@ -1425,5 +1475,57 @@ onBeforeUnmount(() => {
   .profile-card {
     padding: 1.75rem;
   }
+}
+
+.fav-preview-empty {
+  margin: 0.75rem 0 0;
+  font-size: 0.85rem;
+  color: var(--z-text-secondary);
+}
+
+.guest-profile-banner {
+  background-color: var(--z-bg-notice);
+  border: 1px solid var(--z-border-notice);
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--z-text-primary);
+}
+
+.guest-profile-banner p {
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+  color: var(--z-text-secondary);
+}
+
+.guest-profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.guest-btn-primary,
+.guest-btn-secondary {
+  padding: 0.55rem 1rem;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.guest-btn-primary {
+  background-color: var(--z-accent-forest);
+  color: #ffffff;
+}
+
+.guest-btn-secondary {
+  border: 1px solid var(--z-border-soft);
+  color: var(--z-accent-forest);
+  background-color: #ffffff;
 }
 </style>

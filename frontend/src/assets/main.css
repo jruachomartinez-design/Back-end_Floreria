@@ -7,10 +7,27 @@
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 4rem;
+  width: 100%;
+}
+.vista a:not(.boton):not(.boton-secundario) {
+  color: var(--color-heading);
+  font-weight: 600;
+  text-decoration: underline;
+}
+.vista a:not(.boton):not(.boton-secundario):hover {
+  color: #8e563d;
 }
 .vista-angosta {
-  max-width: 440px;
-  margin: 0 auto;
+  max-width: 460px;
+  margin: 2.5rem auto 4rem;
+  padding: 2rem;
+  background: var(--color-background-soft);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(23, 51, 34, 0.05);
   width: 100%;
 }
 .pendiente {

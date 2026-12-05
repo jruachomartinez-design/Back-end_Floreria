@@ -3,6 +3,13 @@
 // Registro del cliente (RF-USER-01), frame "Registro de Cuenta" del Figma
 // los nombres de los campos son los mismos que pide el CreateUserDto del back
 import { reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import { registrarUsuarioApi } from '@/services/authService'
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
 
 const datos = reactive({
   first_name: '',
@@ -13,10 +20,27 @@ const datos = reactive({
   phone: '',
 })
 const error = ref('')
+const cargando = ref(false)
 
-function registrarse() {
-  // TODO: POST /auth/signup y luego mandarlo al login o dejarlo logueado
+async function registrarse() {
   error.value = ''
+  cargando.value = true
+  try {
+    const res = await registrarUsuarioApi(datos)
+    auth.guardarSesion(res.access_token, res.user)
+
+    const destino =
+      typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
+        ? route.query.redirect
+        : '/perfil'
+    router.push(destino)
+  } catch (err) {
+    error.value =
+      err.message ||
+      'No se pudo completar el registro. Verifica tus datos o que el servidor esté encendido.'
+  } finally {
+    cargando.value = false
+  }
 }
 </script>
 
@@ -59,7 +83,9 @@ function registrarse() {
 
       <p v-if="error" class="mensaje-error">{{ error }}</p>
 
-      <button type="submit" class="boton">Registrarme</button>
+      <button type="submit" class="boton" :disabled="cargando">
+        {{ cargando ? 'Creando cuenta...' : 'Registrarme' }}
+      </button>
     </form>
 
     <p class="texto-centro">

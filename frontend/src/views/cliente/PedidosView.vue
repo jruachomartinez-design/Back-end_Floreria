@@ -1,357 +1,168 @@
-<template>
-  <div class="pedidos-container">
-
-    <!-- Encabezado -->
-    <section class="header-section">
-      <h1>Pedidos</h1>
-      <p>
-        Gestión y seguimiento de tus arreglos florales solicitados.
-        Cada tallo es seleccionado a mano al amanecer por nuestros maestros floristas.
-      </p>
-    </section>
-
-    <!-- Card Producto -->
-    <section class="pedido-card">
-      <div class="producto-imagen">
-        <img
-          src="https://images.unsplash.com/photo-1563241527-3004b7be0ffd?w=800"
-          alt="Bouquet"
-        />
-        <button class="favorito">
-          ❤️
-        </button>
-      </div>
-
-      <div class="producto-info">
-
-        <h2>Bouquet Silvestre Sol de Campo</h2>
-
-        <div class="descripcion-box">
-          <span>DESCRIPCIÓN BOTÁNICA</span>
-          <p>
-            Girasoles de cultivo sustentable combinados con manzanilla silvestre,
-            follaje fresco de eucalipto aromático y envoltura de papel kraft artesanal
-            sellado con laca.
-          </p>
-        </div>
-
-        <div class="detalles">
-          ✿ Ocasión:
-          <strong>Cumpleaños Radiante / Agradecimiento</strong>
-        </div>
-
-        <div class="compra">
-          <div class="cantidad">
-            <span>Cantidad:</span>
-
-            <div class="contador">
-              <button @click="disminuir">-</button>
-              <span>{{ cantidad }}</span>
-              <button @click="aumentar">+</button>
-            </div>
-          </div>
-
-          <div class="precio">
-            <small>Precio:</small>
-            <h3>$890.00 MXN</h3>
-          </div>
-        </div>
-
-        <button class="eliminar">
-          🗑️ Quitar de la lista de pedidos
-        </button>
-
-      </div>
-    </section>
-
-    <!-- Estado -->
-    <section class="estado-card">
-
-      <div class="estado-icono">
-        🌿
-      </div>
-
-      <div>
-        <h3>Estado de Preparación</h3>
-
-        <p>
-          Tu ramo se encuentra actualmente en hidratación profunda y armado por
-          la maestra florista en nuestro taller de Torreón.
-          <strong>Entrega garantizada hoy antes de las 18:00 hrs.</strong>
-        </p>
-      </div>
-
-    </section>
-
-    <!-- Dedicatoria -->
-    <section class="mensaje-card">
-
-      <h3>📝 Dedicatoria Artesanal Caligráfica</h3>
-
-      <p>
-        Incluimos una tarjeta de algodón sellada en sobre verjurado sin costo adicional.
-        Escribe el mensaje que acompañará tus flores:
-      </p>
-
-      <textarea
-        v-model="mensaje"
-        maxlength="250"
-        placeholder="Ej: Que la luz de estos girasoles llene de alegría tu día. Con todo mi cariño..."
-      />
-
-      <span class="contador-texto">
-        {{ mensaje.length }} / 250 caracteres
-      </span>
-
-    </section>
-
-  </div>
-</template>
-
 <script setup>
-import { ref } from "vue";
+// Le toca a Yuri — issue #31
+// Historial de pedidos del cliente, frame "Pedidos"
+import { onMounted, ref } from 'vue'
+import { useAuthStore } from '@/stores/auth'
+import { obtenerPedidosDeUsuario, obtenerArticulosPedido } from '@/services/pedidosService'
 
-const cantidad = ref(1);
-const mensaje = ref("");
+const auth = useAuthStore()
 
-const aumentar = () => {
-  cantidad.value++;
-};
+const estados = { reserved: 'Apartado', paid: 'Pagado', fulfilled: 'Entregado' }
+const pedidos = ref([])
+const cargando = ref(true)
+const error = ref('')
 
-const disminuir = () => {
-  if (cantidad.value > 1) {
-    cantidad.value--;
+const priceFormatter = new Intl.NumberFormat('es-MX', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
+function formatearPrecio(valor) {
+  return priceFormatter.format(Number(valor) || 0)
+}
+
+function formatearFecha(fecha) {
+  if (!fecha) return ''
+  const soloFecha = String(fecha).slice(0, 10)
+  const [y, m, d] = soloFecha.split('-')
+  if (y && m && d) {
+    return `${d}/${m}/${y}`
   }
-};
+  return String(fecha)
+}
+
+async function cargarPedidos() {
+  if (!auth.userId) {
+    pedidos.value = []
+    cargando.value = false
+    return
+  }
+
+  cargando.value = true
+  error.value = ''
+  try {
+    const [misOrdenes, todosLosArticulos] = await Promise.all([
+      obtenerPedidosDeUsuario(auth.userId),
+      obtenerArticulosPedido().catch(() => []),
+    ])
+
+    const articulosPorOrden = {}
+    if (Array.isArray(todosLosArticulos)) {
+      for (const item of todosLosArticulos) {
+        const orderId = Number(item.orderId ?? item.order?.id)
+        if (!orderId) continue
+        if (!articulosPorOrden[orderId]) articulosPorOrden[orderId] = []
+        articulosPorOrden[orderId].push(item)
+      }
+    }
+
+    pedidos.value = misOrdenes.map((orden) => {
+      const itemsBrutos =
+        articulosPorOrden[orden.id]?.length > 0
+          ? articulosPorOrden[orden.id]
+          : Array.isArray(orden.order_items)
+            ? orden.order_items
+            : []
+
+      const productos = itemsBrutos.map((it) => {
+        const cantidad = Number(it.quantity) || 1
+        const precioUnit = Number(it.unit_price) || 0
+        const subtotal = Number(it.subtotal ?? precioUnit * cantidad)
+        return {
+          id: it.id,
+          cantidad,
+          nombre: it.product?.name || `Arreglo #${it.productId}`,
+          subtotal,
+        }
+      })
+
+      const total = productos.reduce((suma, p) => suma + p.subtotal, 0)
+
+      return {
+        id: orden.id,
+        status: orden.status,
+        fecha: formatearFecha(orden.order_date),
+        direccion: `${orden.delivery_street} #${orden.delivery_number}, ${orden.delivery_neighborhood}, ${orden.delivery_city}`,
+        productos,
+        total,
+      }
+    })
+  } catch {
+    error.value = 'No pudimos cargar tus pedidos. Verifica que el servidor esté encendido.'
+  } finally {
+    cargando.value = false
+  }
+}
+
+onMounted(cargarPedidos)
 </script>
 
+<template>
+  <section class="vista">
+    <h1>Mis pedidos</h1>
+
+    <div v-if="!auth.estaLogueado" class="tarjeta error-pedidos">
+      <p>Inicia sesión para ver tu historial de pedidos.</p>
+      <div class="fila">
+        <RouterLink to="/iniciar-sesion?redirect=/pedidos" class="boton">
+          Iniciar sesión
+        </RouterLink>
+        <RouterLink to="/registro" class="boton-secundario">Crear cuenta</RouterLink>
+      </div>
+    </div>
+
+    <p v-else-if="cargando" class="pendiente">Cargando tus pedidos...</p>
+
+    <div v-else-if="error" class="tarjeta error-pedidos">
+      <p>{{ error }}</p>
+      <button type="button" class="boton-secundario" @click="cargarPedidos">Reintentar</button>
+    </div>
+
+    <div v-else-if="pedidos.length > 0" class="lista">
+      <article v-for="p in pedidos" :key="p.id" class="tarjeta">
+        <div class="fila-entre">
+          <h3>Pedido #{{ p.id }}</h3>
+          <span class="estado-etiqueta">{{ estados[p.status] || p.status }}</span>
+        </div>
+        <p>Entrega: {{ p.fecha }}</p>
+        <p>Dirección: {{ p.direccion }}</p>
+
+        <ul v-if="p.productos.length > 0" class="detalle-items">
+          <li v-for="prod in p.productos" :key="prod.id">
+            {{ prod.cantidad }} × {{ prod.nombre }} — ${{ formatearPrecio(prod.subtotal) }} MXN
+          </li>
+        </ul>
+
+        <p>
+          <strong>Total artículos: ${{ formatearPrecio(p.total) }} MXN</strong>
+        </p>
+      </article>
+    </div>
+
+    <p v-else class="pendiente">
+      Aún no tienes pedidos. <RouterLink to="/flores">Ver flores</RouterLink>
+    </p>
+  </section>
+</template>
+
 <style scoped>
-.pedidos-container {
-  max-width: 1200px;
-  margin: auto;
-  padding: 30px;
-  background: #f6f3ee;
+.estado-etiqueta {
+  font-weight: 600;
 }
 
-.header-section h1 {
-  color: #1f4537;
-  margin-bottom: 10px;
+.detalle-items {
+  margin: 0.6rem 0;
+  padding-left: 1.25rem;
 }
 
-.header-section p {
-  color: #6f6f6f;
-  max-width: 700px;
+.detalle-items li {
+  margin: 0.2rem 0;
 }
 
-.pedido-card {
-  background: white;
-  border-radius: 12px;
-  padding: 25px;
-  margin-top: 25px;
-
+.error-pedidos {
   display: flex;
-  gap: 25px;
-}
-
-.producto-imagen {
-  position: relative;
-  width: 260px;
-}
-
-.producto-imagen img {
-  width: 100%;
-  border-radius: 10px;
-  display: block;
-}
-
-.favorito {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-
-  border: none;
-  background: white;
-  width: 35px;
-  height: 35px;
-  border-radius: 50%;
-  cursor: pointer;
-}
-
-.producto-info {
-  flex: 1;
-}
-
-.producto-info h2 {
-  color: #2c4339;
-  margin-bottom: 15px;
-}
-
-.descripcion-box {
-  background: #f5f2ee;
-  padding: 15px;
-  border-radius: 8px;
-}
-
-.descripcion-box span {
-  font-size: 12px;
-  color: #999;
-  letter-spacing: 1px;
-}
-
-.descripcion-box p {
-  margin-top: 8px;
-  color: #555;
-}
-
-.detalles {
-  margin-top: 15px;
-  color: #5d5d5d;
-}
-
-.compra {
-  margin-top: 20px;
-
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.cantidad {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-}
-
-.contador {
-  display: flex;
-  align-items: center;
-  border: 1px solid #ddd;
-}
-
-.contador button {
-  width: 35px;
-  height: 35px;
-  border: none;
-  background: #f2f2f2;
-  cursor: pointer;
-}
-
-.contador span {
-  width: 40px;
-  text-align: center;
-}
-
-.precio {
-  text-align: right;
-}
-
-.precio small {
-  color: #666;
-}
-
-.precio h3 {
-  color: #214535;
-}
-
-.eliminar {
-  margin-top: 20px;
-  background: none;
-  border: none;
-  color: #8b6b64;
-  cursor: pointer;
-}
-
-.estado-card {
-  margin-top: 25px;
-  background: white;
-  border-radius: 12px;
-  padding: 20px;
-
-  display: flex;
+  flex-direction: column;
   align-items: flex-start;
-  gap: 15px;
-}
-
-.estado-icono {
-  width: 45px;
-  height: 45px;
-
-  display: flex;
-  justify-content: center;
-  align-items: center;
-
-  border-radius: 50%;
-  background: #234936;
-  color: white;
-}
-
-.estado-card h3 {
-  color: #234936;
-}
-
-.estado-card p {
-  color: #666;
-}
-
-.mensaje-card {
-  margin-top: 25px;
-  background: white;
-  border-radius: 12px;
-  padding: 20px;
-}
-
-.mensaje-card h3 {
-  color: #5a3d34;
-}
-
-.mensaje-card p {
-  color: #666;
-}
-
-.mensaje-card textarea {
-  width: 100%;
-  min-height: 120px;
-
-  border: none;
-  background: #f5f2ee;
-  border-radius: 8px;
-
-  margin-top: 15px;
-  padding: 15px;
-  resize: none;
-}
-
-.contador-texto {
-  display: block;
-  text-align: right;
-  margin-top: 10px;
-  color: #888;
-  font-size: 12px;
-}
-
-/* RESPONSIVE */
-
-@media (max-width: 768px) {
-  .pedido-card {
-    flex-direction: column;
-  }
-
-  .producto-imagen {
-    width: 100%;
-  }
-
-  .compra {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 15px;
-  }
-
-  .precio {
-    text-align: left;
-  }
-
-  .pedidos-container {
-    padding: 15px;
-  }
+  gap: 0.75rem;
 }
 </style>

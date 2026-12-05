@@ -1,11 +1,20 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 import { useCarritoStore } from '@/stores/carrito'
+import {
+  obtenerDirecciones,
+  crearDireccion,
+  obtenerDireccionesDeUsuario,
+  vincularDireccionCliente,
+} from '@/services/direccionesService'
+import { crearPedido, crearArticuloPedido } from '@/services/pedidosService'
 
 import bouquetRosasRedNaomi from '@/assets/imagenes/imagenes-CatalogoVista/bouquet-rosas-red-naomi.jpg'
 
 const router = useRouter()
+const auth = useAuthStore()
 const carrito = useCarritoStore()
 
 const METODOS_PAGO = [
@@ -23,24 +32,14 @@ const BENEFICIOS_ATELIER = [
   { id: 'nutrientes', label: 'Sobre de nutrientes florales', tag: 'Incluido' },
 ]
 
-const ARTICULO_DEMO = {
-  id: 2,
-  edition: 'EDICIÓN ATELIER 2025',
-  name: 'Rosas de Exportación Red Naomi',
-  description: 'Botón aterciopelado extra grande, listón seda esmeralda y follajes nórdicos.',
-  stemBadge: '24 Rosas',
-  price: 1250,
-  cantidad: 1,
-  image_url: bouquetRosasRedNaomi,
-}
-
 const metodoSeleccionado = ref('tarjeta')
 const mostrarCvv = ref(false)
 const promoAbierta = ref(false)
 const codigoPromo = ref('')
 const mensajePromo = ref('')
+const procesando = ref(false)
+const errorPago = ref('')
 
-const costoEnvio = ref(120)
 const costoTarjeta = ref(0)
 const descuento = ref(0)
 
@@ -52,24 +51,24 @@ const formTarjeta = reactive({
   guardarTarjeta: true,
 })
 
-const articulosResumen = computed(() => {
-  if (carrito.productos.length > 0) {
-    return carrito.productos.map((item) => ({
-      id: item.id,
-      edition: item.edition || 'EDICIÓN ATELIER 2025',
-      name: item.name,
-      description:
-        item.description ||
-        'Arreglo floral fresco preparado artesanalmente con hidratación prolongada.',
-      stemBadge: item.stemBadge || 'Atelier',
-      price: Number(item.price) || 0,
-      cantidad: Number(item.cantidad) || 1,
-      image_url: item.image_url || bouquetRosasRedNaomi,
-    }))
-  }
+const datosEntrega = computed(() => carrito.datosEntrega)
 
-  return [ARTICULO_DEMO]
-})
+const articulosResumen = computed(() =>
+  carrito.productos.map((item) => ({
+    id: item.id,
+    edition: 'ZANTEDESCHIA ATELIER',
+    name: item.name,
+    description:
+      item.description ||
+      'Arreglo floral fresco preparado artesanalmente con hidratación prolongada.',
+    stemBadge: item.stock > 0 ? `${item.stock} disp.` : 'Atelier',
+    price: Number(item.price) || 0,
+    cantidad: Number(item.cantidad) || 1,
+    image_url: item.image_url || bouquetRosasRedNaomi,
+  })),
+)
+
+const costoEnvio = computed(() => Number(datosEntrega.value?.costoEnvio ?? 0))
 
 const totalArticulos = computed(() =>
   articulosResumen.value.reduce((suma, item) => suma + item.cantidad, 0),
@@ -85,6 +84,10 @@ const subtotalFlores = computed(() =>
 
 const totalFinal = computed(() =>
   Math.max(0, subtotalFlores.value + costoEnvio.value + costoTarjeta.value - descuento.value),
+)
+
+const puedeConfirmar = computed(
+  () => articulosResumen.value.length > 0 && Boolean(datosEntrega.value) && !procesando.value,
 )
 
 const priceFormatter = new Intl.NumberFormat('es-MX', {
@@ -116,13 +119,135 @@ function aplicarCodigoPromo() {
     mensajePromo.value = 'Ingresa un código de cortesía válido.'
     return
   }
-  // TODO: validar cupón en backend
-  mensajePromo.value = `Código "${codigo}" listo para validarse al conectar con el backend.`
+  mensajePromo.value = 'Los códigos de cortesía aún no están disponibles en el servidor.'
 }
 
-function pagar() {
-  // TODO: procesar pago según metodoSeleccionado y crear pedido con POST /orders
-  router.push({ name: 'compra-confirmacion', params: { folio: 'ZTD-2026-001' } })
+async function asegurarCustomerAddressId(userId, entrega) {
+  if (entrega.customerAddressId) {
+    return Number(entrega.customerAddressId)
+  }
+
+  const target = {
+    street: (entrega.delivery_street || '').trim(),
+    number: (entrega.delivery_number || '').trim(),
+    neighborhood: (entrega.delivery_neighborhood || '').trim(),
+    city: (entrega.delivery_city || '').trim(),
+  }
+
+  const coincide = (a) =>
+    a.street?.trim().toLowerCase() === target.street.toLowerCase() &&
+    a.number?.trim().toLowerCase() === target.number.toLowerCase() &&
+    a.neighborhood?.trim().toLowerCase() === target.neighborhood.toLowerCase() &&
+    a.city?.trim().toLowerCase() === target.city.toLowerCase()
+
+  const existentes = await obtenerDirecciones()
+  let direccion = Array.isArray(existentes) ? existentes.find(coincide) : null
+
+  if (!direccion) {
+    try {
+      direccion = await crearDireccion(target)
+    } catch (err) {
+      if (err.status === 409) {
+        const recargadas = await obtenerDirecciones()
+        direccion = Array.isArray(recargadas) ? recargadas.find(coincide) : null
+      } else {
+        throw err
+      }
+    }
+  }
+
+  if (!direccion?.id) {
+    throw new Error('No fue posible registrar la dirección de entrega.')
+  }
+
+  const vinculadas = await obtenerDireccionesDeUsuario(userId)
+  let vinculo = vinculadas.find(
+    (ca) => Number(ca.addressId ?? ca.address?.id) === Number(direccion.id),
+  )
+
+  if (!vinculo) {
+    vinculo = await vincularDireccionCliente(userId, direccion.id)
+  }
+
+  return Number(vinculo.id)
+}
+
+async function pagar() {
+  errorPago.value = ''
+
+  if (!auth.estaLogueado || !auth.userId) {
+    router.push({ name: 'iniciar-sesion', query: { redirect: '/compra/pago' } })
+    return
+  }
+
+  if (carrito.productos.length === 0) {
+    errorPago.value = 'Tu carrito está vacío. Agrega al menos un arreglo antes de confirmar.'
+    return
+  }
+
+  if (!datosEntrega.value) {
+    errorPago.value = 'Primero completa los detalles de entrega.'
+    return
+  }
+
+  if (metodoSeleccionado.value === 'tarjeta') {
+    const digitos = formTarjeta.numero.replace(/\D/g, '')
+    if (digitos.length < 16) {
+      errorPago.value = 'Ingresa los 16 dígitos de tu tarjeta bancaria.'
+      return
+    }
+    if (!formTarjeta.titular.trim()) {
+      errorPago.value = 'Ingresa el nombre del titular de la tarjeta.'
+      return
+    }
+    if (!/^\d{2}\/\d{2}$/.test(formTarjeta.vencimiento)) {
+      errorPago.value = 'Ingresa el vencimiento en formato MM/AA.'
+      return
+    }
+    if (!/^\d{3,4}$/.test(formTarjeta.cvv)) {
+      errorPago.value = 'Ingresa un código CVV válido de 3 o 4 dígitos.'
+      return
+    }
+  }
+
+  procesando.value = true
+  try {
+    const entrega = datosEntrega.value
+    const customerAddressId = await asegurarCustomerAddressId(auth.userId, entrega)
+    const status = ['tarjeta', 'mercadopago'].includes(metodoSeleccionado.value)
+      ? 'paid'
+      : 'reserved'
+
+    const orden = await crearPedido({
+      userId: Number(auth.userId),
+      customerAddressId,
+      order_date: new Date(`${entrega.fechaEntrega}T12:00:00.000Z`).toISOString(),
+      status,
+      delivery_street: entrega.delivery_street,
+      delivery_number: entrega.delivery_number,
+      delivery_neighborhood: entrega.delivery_neighborhood,
+      delivery_city: entrega.delivery_city,
+    })
+
+    for (const item of carrito.productos) {
+      await crearArticuloPedido({
+        orderId: orden.id,
+        productId: item.id,
+        quantity: item.cantidad,
+        unit_price: Number(item.price),
+      })
+    }
+
+    carrito.vaciar()
+    carrito.limpiarDatosEntrega()
+    router.push({ name: 'compra-confirmacion', params: { folio: String(orden.id) } })
+  } catch (err) {
+    errorPago.value =
+      err.message ||
+      'No pudimos registrar tu pedido. Verifica que el servidor esté encendido e intenta nuevamente.'
+  } finally {
+    procesando.value = false
+  }
 }
 </script>
 
@@ -135,6 +260,16 @@ function pagar() {
           Finalizar <span class="title-dot" aria-hidden="true">•</span> Método de Pago
         </h1>
       </header>
+
+      <div v-if="carrito.productos.length === 0" class="payment-notice" role="status">
+        <span>Tu carrito está vacío. </span>
+        <RouterLink to="/flores">Volver al catálogo</RouterLink>
+      </div>
+
+      <div v-else-if="!datosEntrega" class="payment-notice" role="status">
+        <span>Aún no has seleccionado la fecha o dirección de entrega. </span>
+        <RouterLink to="/compra/entrega">Completar detalles de entrega</RouterLink>
+      </div>
 
       <!-- 2. CONTENIDO EN DOS COLUMNAS -->
       <div class="payment-layout">
@@ -399,8 +534,10 @@ function pagar() {
                 </span>
               </label>
 
+              <p v-if="errorPago" class="payment-error" role="alert">{{ errorPago }}</p>
+
               <!-- Botón pagar -->
-              <button type="submit" class="pay-submit-btn">
+              <button type="submit" class="pay-submit-btn" :disabled="!puedeConfirmar">
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -411,7 +548,13 @@ function pagar() {
                   <rect x="5" y="11" width="14" height="9" rx="2" />
                   <path stroke-linecap="round" d="M8 11V8a4 4 0 1 1 8 0v3" />
                 </svg>
-                <span>Pagar {{ formatPrice(totalFinal) }} MXN y Confirmar Pedido</span>
+                <span>
+                  {{
+                    procesando
+                      ? 'Procesando pedido...'
+                      : `Pagar ${formatPrice(totalFinal)} MXN y Confirmar Pedido`
+                  }}
+                </span>
               </button>
             </form>
           </template>
@@ -432,7 +575,9 @@ function pagar() {
                 el atelier o contra entrega en Torreón.
               </p>
 
-              <button type="button" class="pay-submit-btn" @click="pagar">
+              <p v-if="errorPago" class="payment-error" role="alert">{{ errorPago }}</p>
+
+              <button type="button" class="pay-submit-btn" :disabled="!puedeConfirmar" @click="pagar">
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -443,7 +588,13 @@ function pagar() {
                   <rect x="5" y="11" width="14" height="9" rx="2" />
                   <path stroke-linecap="round" d="M8 11V8a4 4 0 1 1 8 0v3" />
                 </svg>
-                <span>Confirmar Pedido por {{ formatPrice(totalFinal) }} MXN</span>
+                <span>
+                  {{
+                    procesando
+                      ? 'Procesando pedido...'
+                      : `Confirmar Pedido por ${formatPrice(totalFinal)} MXN`
+                  }}
+                </span>
               </button>
             </div>
           </template>
@@ -556,6 +707,19 @@ function pagar() {
               </li>
             </ul>
 
+            <!-- Resumen de entrega -->
+            <p v-if="datosEntrega" class="delivery-recap">
+              <strong>
+                {{
+                  datosEntrega.modalidad === 'domicilio'
+                    ? 'Envío a domicilio:'
+                    : 'Recoger en Atelier:'
+                }}
+              </strong>
+              {{ datosEntrega.delivery_street }} #{{ datosEntrega.delivery_number }},
+              {{ datosEntrega.delivery_neighborhood }} • {{ datosEntrega.fechaEntrega }}
+            </p>
+
             <!-- Desglose de montos -->
             <div class="totals-breakdown">
               <div class="total-line">
@@ -565,7 +729,13 @@ function pagar() {
 
               <div class="total-line">
                 <span class="total-line-with-info">
-                  <span>Envío express especializado:</span>
+                  <span>
+                    {{
+                      datosEntrega?.modalidad === 'domicilio'
+                        ? 'Envío express especializado:'
+                        : 'Recolección en Atelier:'
+                    }}
+                  </span>
                   <svg
                     viewBox="0 0 16 16"
                     fill="none"
@@ -577,7 +747,9 @@ function pagar() {
                     <path stroke-linecap="round" d="M8 7.2v3.6M8 5.2v.1" />
                   </svg>
                 </span>
-                <span class="total-line-amount">{{ formatPrice(costoEnvio) }} MXN</span>
+                <span class="total-line-amount">
+                  {{ costoEnvio === 0 ? 'Sin costo' : `${formatPrice(costoEnvio)} MXN` }}
+                </span>
               </div>
 
               <div class="total-line">
@@ -1631,5 +1803,43 @@ function pagar() {
   .summary-card {
     padding: 1.75rem 1.8rem;
   }
+}
+
+.payment-notice {
+  background-color: #fff6e9;
+  border: 1px solid #e6d3b3;
+  color: #5b4322;
+  padding: 0.9rem 1.15rem;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  margin-bottom: 1.5rem;
+}
+
+.payment-notice a {
+  color: #173322;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.payment-error {
+  margin: 0.75rem 0 0;
+  color: #8b2635;
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+.delivery-recap {
+  margin: 0.85rem 0 0;
+  padding: 0.7rem 0.85rem;
+  border-radius: 8px;
+  background-color: #f6f3ec;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: #3f4742;
+}
+
+.pay-submit-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 </style>
