@@ -209,11 +209,11 @@ const obrasRelacionadas = [
         <div class="related-grid">
           <article v-for="item in obrasRelacionadas" :key="item.id" class="related-card">
             <div class="related-media">
-              <RouterLink :to="/flores/${item.id}" class="related-img-link" :aria-label="item.name">
+              <RouterLink :to="`/flores/${item.id}`" class="related-img-link" :aria-label="item.name">
                 <img :src="item.image_url" :alt="item.name" loading="lazy" />
               </RouterLink>
 
-              <span class="related-badge" :class="badge-${item.badgeTone}">
+              <span class="related-badge" :class="`badge-${item.badgeTone}`">
                 {{ item.badge }}
               </span>
 
@@ -232,7 +232,7 @@ const obrasRelacionadas = [
               <span class="related-collection">{{ item.collection }}</span>
 
               <h3 class="related-name">
-                <RouterLink :to="/flores/${item.id}">{{ item.name }}</RouterLink>
+                <RouterLink :to="`/flores/${item.id}`">{{ item.name }}</RouterLink>
               </h3>
 
               <p class="related-description">{{ item.description }}</p>

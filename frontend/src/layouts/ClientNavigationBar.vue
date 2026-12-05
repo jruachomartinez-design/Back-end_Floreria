@@ -68,7 +68,13 @@
         <div class="iconosAccion">
 
           <!-- Usuario -->
-          <a href="#" class="icono-link">
+          <!-- si no hay sesión, el guard del router lo manda al login -->
+          <RouterLink
+            to="/perfil"
+            class="icono-link"
+            aria-label="Mi perfil"
+            @click="menuOpen = false"
+          >
             <svg
               xmlns="http://www.w3.org/2000/svg"
               fill="none"
@@ -79,10 +85,15 @@
               <circle cx="12" cy="8" r="4" />
               <path d="M4 20c0-4 3.5-6 8-6s8 2 8 6" />
             </svg>
-          </a>
+          </RouterLink>
 
           <!-- Carrito -->
-          <a href="#" class="icono-link">
+          <RouterLink
+            to="/carrito"
+            class="icono-link"
+            aria-label="Carrito"
+            @click="menuOpen = false"
+          >
             <svg
               xmlns="http://www.w3.org/2000/svg"
               fill="none"
@@ -93,7 +104,7 @@
               <path d="M6 7h12l-1 12H7L6 7z" />
               <path d="M9 7V5a3 3 0 1 1 6 0v2" />
             </svg>
-          </a>
+          </RouterLink>
 
           <!-- Menú móvil -->
           <button
