@@ -1,27 +1,31 @@
-import { IsString, IsNumber, IsOptional, MaxLength, MinLength, IsBoolean, IsPositive, IsInt } from 'class-validator';
+import { IsBoolean, IsInt, IsNumber, IsOptional, IsPositive, IsString, IsUrl, MaxLength, Min,MinLength, } from 'class-validator';
 
 export class CreateProductDto {
     @IsString()
-    @MaxLength(100)
     @MinLength(1)
+    @MaxLength(100)
     name!: string;
 
     @IsOptional()
-    description?: string;
-    
     @IsString()
+    description?: string | null;
+
+    @IsOptional()
+    @IsUrl({}, { message: 'image_url must be a valid URL' })
     @MaxLength(255)
-    @MinLength(1)
-    image_url!: string;
+    image_url?: string | null;
 
-    @IsNumber()
-    price!: number; 
+    @IsNumber({ maxDecimalPlaces: 2 })
+    @Min(0)
+    price!: number;
 
-    @IsNumber()
-    stock!: number; 
+    @IsInt()
+    @Min(0)
+    stock!: number;
 
-    @IsBoolean()    
-    is_active!: boolean;
+    @IsOptional()
+    @IsBoolean()
+    is_active?: boolean;
 
     @IsInt()
     @IsPositive()
