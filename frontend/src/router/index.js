@@ -28,37 +28,31 @@ const routes = [
         path: 'favoritos',
         name: 'favoritos',
         component: () => import('@/views/cliente/FavoritosView.vue'),
-        meta: { requiereAuth: true },
       },
       {
         path: 'carrito',
         name: 'carrito',
         component: () => import('@/views/cliente/CarritoView.vue'),
-        meta: { requiereAuth: true },
       },
       {
         path: 'compra/entrega',
         name: 'compra-entrega',
         component: () => import('@/views/cliente/CompraEntregaView.vue'),
-        meta: { requiereAuth: true },
       },
       {
         path: 'compra/pago',
         name: 'compra-pago',
         component: () => import('@/views/cliente/CompraPagoView.vue'),
-        meta: { requiereAuth: true },
       },
       {
         path: 'compra/confirmacion/:folio',
         name: 'compra-confirmacion',
         component: () => import('@/views/cliente/CompraConfirmacionView.vue'),
-        meta: { requiereAuth: true },
       },
       {
         path: 'pedidos',
         name: 'pedidos',
         component: () => import('@/views/cliente/PedidosView.vue'),
-        meta: { requiereAuth: true },
       },
 
       // ---------- Joan (login y registro) ----------
@@ -82,7 +76,6 @@ const routes = [
         path: 'perfil',
         name: 'perfil',
         component: () => import('@/views/cuenta/PerfilView.vue'),
-        meta: { requiereAuth: true },
       },
     ],
   },

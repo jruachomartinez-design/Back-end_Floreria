@@ -17,7 +17,12 @@ export async function api(ruta, opciones = {}) {
   if (!respuesta.ok) {
     // el mensaje de error lo mostramos en la vista que llame (#33)
     const error = await respuesta.json().catch(() => ({}))
-    throw new Error(error.message || `Error ${respuesta.status}`)
+    const mensaje = Array.isArray(error.message)
+      ? error.message.join('. ')
+      : error.message || `Error ${respuesta.status}`
+    const err = new Error(mensaje)
+    err.status = respuesta.status
+    throw err
   }
 
   // algunos endpoints (como DELETE) no regresan nada

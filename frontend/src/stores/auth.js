@@ -1,16 +1,27 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
+function leerUsuarioGuardado() {
+  try {
+    return JSON.parse(localStorage.getItem('usuario') || 'null')
+  } catch {
+    return null
+  }
+}
+
 // Store de la sesión — Joan
-// Por ahora solo guarda el token y el usuario en localStorage,
-// falta conectarlo con el endpoint de login del back (issues #18 a #20)
+// Compatible tanto con `role` (respuesta real del backend) como con `rol`
 export const useAuthStore = defineStore('auth', () => {
   const token = ref(localStorage.getItem('token'))
-  const usuario = ref(JSON.parse(localStorage.getItem('usuario') || 'null'))
+  const usuario = ref(leerUsuarioGuardado())
 
   const estaLogueado = computed(() => !!token.value)
-  // TODO: confirmar cómo viene el rol en la respuesta del back
-  const esAdmin = computed(() => estaLogueado.value && usuario.value?.rol === 'admin')
+  const userId = computed(() => usuario.value?.id ?? null)
+  const esAdmin = computed(
+    () =>
+      estaLogueado.value &&
+      (usuario.value?.role === 'admin' || usuario.value?.rol === 'admin'),
+  )
 
   function guardarSesion(nuevoToken, datosUsuario) {
     token.value = nuevoToken
@@ -26,5 +37,5 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('usuario')
   }
 
-  return { token, usuario, estaLogueado, esAdmin, guardarSesion, cerrarSesion }
+  return { token, usuario, userId, estaLogueado, esAdmin, guardarSesion, cerrarSesion }
 })

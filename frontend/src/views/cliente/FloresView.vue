@@ -1,431 +1,51 @@
 <script setup>
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 import { useCarritoStore } from '@/stores/carrito'
+import { obtenerProductos } from '@/services/productosService'
+import { obtenerCategorias } from '@/services/categoriasService'
+import {
+  obtenerFavoritosDeUsuario,
+  agregarFavorito,
+  eliminarFavorito,
+} from '@/services/favoritosService'
+import imagenRespaldo from '@/assets/imagenes/imagenes-CatalogoVista/bouquet-rosas-red-naomi.jpg'
 
-import ramoNupcialBianca from '@/assets/imagenes/imagenes-CatalogoVista/ramo-nupcial-bianca.jpg'
-import bouquetRosasRedNaomi from '@/assets/imagenes/imagenes-CatalogoVista/bouquet-rosas-red-naomi.jpg'
-import jarronGirasolesSilvestres from '@/assets/imagenes/imagenes-CatalogoVista/jarron-girasoles-silvestres.jpg'
-import sombrereraPeoniasSarah from '@/assets/imagenes/imagenes-CatalogoVista/sombrerera-peonias-sarah.jpg'
-import orquideaDobleTallo from '@/assets/imagenes/imagenes-CatalogoVista/orquidea-doble-tallo.jpg'
-import sombrereraRosasDoble from '@/assets/imagenes/imagenes-CatalogoVista/sombrerera-rosas-doble.jpg'
-
-import floresInicio from '@/assets/imagenes/imagenes-InicioVista/flores-inicio.jpg'
-import imagenInicio from '@/assets/imagenes/imagenes-InicioVista/imagen-vista-inicio.png'
-import macetaBlanca from '@/assets/imagenes/imagenes-NosotrosVista/maceta-blanca.png'
-import manosConArreglo from '@/assets/imagenes/imagenes-NosotrosVista/manos-con-arreglo.png'
-import preparandoArreglo from '@/assets/imagenes/imagenes-NosotrosVista/preparando-arreglo.png'
-
-const FAVORITES_STORAGE_KEY = 'zantedeschia_favoritos'
 const ITEMS_PER_PAGE = 6
-
-const PRECIO_MIN_LIMITE = 300
-const PRECIO_MAX_LIMITE = 3500
+const PRECIO_MIN_LIMITE = 0
 const PRECIO_STEP = 50
-const PRECIO_MIN_DEFAULT = 350
-const PRECIO_MAX_DEFAULT = 2400
-
-const TONALIDADES_BOTANICAS = [
-  { id: 'blanco', label: 'Blanco', colorVar: 'var(--z-swatch-blanco)', hasBorder: true },
-  { id: 'rosa', label: 'Rosa', colorVar: 'var(--z-swatch-rosa)', hasBorder: false },
-  { id: 'rojo', label: 'Rojo', colorVar: 'var(--z-swatch-rojo)', hasBorder: false },
-  { id: 'amarillo', label: 'Amarillo', colorVar: 'var(--z-swatch-amarillo)', hasBorder: false },
-  { id: 'coral', label: 'Coral', colorVar: 'var(--z-swatch-coral)', hasBorder: false },
-]
-
-const CANTIDADES_FLORES = [
-  { id: '12', label: '12 tallos (Petite)' },
-  { id: '24', label: '24 tallos (Clásico Atelier)' },
-  { id: '50', label: '50 tallos (Gran Porte)' },
-  { id: '100', label: '100 tallos (Majestuoso)' },
-  { id: 'jarron-sombrerera', label: 'Arreglos en Jarrón & Sombrerera' },
-]
-
-const CATEGORIAS_CATALOGO = ['Aniversario', 'Cumpleaños', 'Agradecimiento', 'Nupcial']
 
 const OPCIONES_ORDEN = [
-  { value: 'populares', label: 'Más populares' },
+  { value: 'recientes', label: 'Más recientes' },
   { value: 'precio-asc', label: 'Menor precio' },
   { value: 'precio-desc', label: 'Mayor precio' },
   { value: 'nombre-asc', label: 'Nombre A - Z' },
 ]
 
-const CATALOGO_FLORES = [
-  {
-    id: 1,
-    collection: 'COLECCIÓN NUPCIAL',
-    name: 'Ramo Nupcial Bianca',
-    badge: 'CUMPLEAÑOS',
-    description:
-      'Callas holandesas blancas, rosas inglesas de jardín y finos toques de eucalipto plateado.',
-    price: 1650,
-    image_url: ramoNupcialBianca,
-    category: 'Nupcial',
-    tone: 'blanco',
-    stemGroup: '24',
-    popularity: 24,
-    is_available: true,
-  },
-  {
-    id: 2,
-    collection: 'ROSAS DE EXPORTACIÓN',
-    name: 'Bouquet 24 Rosas Red Naomi',
-    badge: 'ANIVERSARIO',
-    description:
-      'Rosas rojas aterciopeladas de botón extra grande con lazo de satén verde bosque.',
-    price: 1250,
-    image_url: bouquetRosasRedNaomi,
-    category: 'Aniversario',
-    tone: 'rojo',
-    stemGroup: '24',
-    popularity: 23,
-    is_available: true,
-  },
-  {
-    id: 3,
-    collection: 'COMPOSICIONES EN JARRÓN',
-    name: 'Jarrón Girasoles Silvestres',
-    badge: 'AGRADECIMIENTO',
-    description:
-      'Girasoles de cultivo sustentable combinados con manzanilla fresca en jarrón ahumado.',
-    price: 890,
-    image_url: jarronGirasolesSilvestres,
-    category: 'Agradecimiento',
-    tone: 'amarillo',
-    stemGroup: 'jarron-sombrerera',
-    popularity: 22,
-    is_available: true,
-  },
-  {
-    id: 4,
-    collection: 'SOMBRERERAS DE LUJO',
-    name: 'Sombrerera Peonías Sarah',
-    badge: 'EDICIÓN LIMITADA',
-    description:
-      'Caja cilíndrica salvia con peonías holandesas rosadas de apertura lenta y moño marfil.',
-    price: 1980,
-    image_url: sombrereraPeoniasSarah,
-    category: 'Cumpleaños',
-    tone: 'rosa',
-    stemGroup: 'jarron-sombrerera',
-    popularity: 21,
-    is_available: true,
-  },
-  {
-    id: 5,
-    collection: 'PLANTAS & ORQUÍDEAS',
-    name: 'Orquídea Doble Tallo',
-    badge: 'LARGA DURACIÓN',
-    description:
-      'Phalaenopsis blanca pura montada sobre maceta de cerámica mate con musgo vivo.',
-    price: 1450,
-    image_url: orquideaDobleTallo,
-    category: 'Agradecimiento',
-    tone: 'blanco',
-    stemGroup: 'jarron-sombrerera',
-    popularity: 20,
-    is_available: true,
-  },
-  {
-    id: 6,
-    collection: 'ROSAS',
-    name: 'Rosas rojas y rosas Doble Tallo',
-    badge: 'LARGA DURACIÓN',
-    description:
-      'Selección de rosas rojas y rosadas de exportación presentadas en sombrerera rosa pastel.',
-    price: 1450,
-    image_url: sombrereraRosasDoble,
-    category: 'Cumpleaños',
-    tone: 'rosa',
-    stemGroup: 'jarron-sombrerera',
-    popularity: 19,
-    is_available: true,
-  },
-  {
-    id: 7,
-    collection: 'COLECCIÓN ATELIER',
-    name: 'Ramo Alcatraces Zantedeschia',
-    badge: 'NUPCIAL',
-    description:
-      'Tallos esculturales de alcatraz marfil con follaje de olivo y envoltura artesanal de lino.',
-    price: 1380,
-    image_url: ramoNupcialBianca,
-    category: 'Nupcial',
-    tone: 'blanco',
-    stemGroup: '12',
-    popularity: 18,
-    is_available: true,
-  },
-  {
-    id: 8,
-    collection: 'ROSAS DE EXPORTACIÓN',
-    name: 'Gran Ramo 50 Rosas Carmesí',
-    badge: 'ANIVERSARIO',
-    description:
-      'Cincuenta tallos de rosa ecuatoriana de botón abierto en papel encerado tono marfil.',
-    price: 2150,
-    image_url: bouquetRosasRedNaomi,
-    category: 'Aniversario',
-    tone: 'rojo',
-    stemGroup: '50',
-    popularity: 17,
-    is_available: true,
-  },
-  {
-    id: 9,
-    collection: 'ESTACIÓN SOLAR',
-    name: 'Bouquet Sol de Toscana',
-    badge: 'CUMPLEAÑOS',
-    description:
-      'Girasoles dorados, craspedias y manzanilla silvestre hidratados en corte matutino.',
-    price: 680,
-    image_url: jarronGirasolesSilvestres,
-    category: 'Cumpleaños',
-    tone: 'amarillo',
-    stemGroup: '12',
-    popularity: 16,
-    is_available: true,
-  },
-  {
-    id: 10,
-    collection: 'JARDÍN INGLÉS',
-    name: 'Ramo Peonías & Ranúnculos Coral',
-    badge: 'EDICIÓN LIMITADA',
-    description:
-      'Armonía botánica en tonos coral y durazno con ranúnculos italianos y rosas de jardín.',
-    price: 1590,
-    image_url: floresInicio,
-    category: 'Aniversario',
-    tone: 'coral',
-    stemGroup: '24',
-    popularity: 15,
-    is_available: true,
-  },
-  {
-    id: 11,
-    collection: 'COMPOSICIONES DE AUTOR',
-    name: 'Centro de Mesa Brisa Matutina',
-    badge: 'AGRADECIMIENTO',
-    description:
-      'Jarrón cerámico artesanal con hortensias blancas, lisianthus y verdes aromáticos.',
-    price: 1290,
-    image_url: macetaBlanca,
-    category: 'Agradecimiento',
-    tone: 'blanco',
-    stemGroup: 'jarron-sombrerera',
-    popularity: 14,
-    is_available: true,
-  },
-  {
-    id: 12,
-    collection: 'SOMBRERERAS DE LUJO',
-    name: 'Sombrerera Rosas Coral Sunset',
-    badge: 'CUMPLEAÑOS',
-    description:
-      'Rosas tono coral cálido acompañadas de astilbe y eucalipto dólar en caja rígida.',
-    price: 1740,
-    image_url: manosConArreglo,
-    category: 'Cumpleaños',
-    tone: 'coral',
-    stemGroup: 'jarron-sombrerera',
-    popularity: 13,
-    is_available: true,
-  },
-  {
-    id: 13,
-    collection: 'COLECCIÓN MAJESTUOSO',
-    name: 'Ramo 100 Rosas Atelier Noir',
-    badge: 'ANIVERSARIO',
-    description:
-      'Cien rosas Red Naomi seleccionadas tallo a tallo para declaraciones inolvidables.',
-    price: 2380,
-    image_url: bouquetRosasRedNaomi,
-    category: 'Aniversario',
-    tone: 'rojo',
-    stemGroup: '100',
-    popularity: 12,
-    is_available: true,
-  },
-  {
-    id: 14,
-    collection: 'PETITE BOTÁNICO',
-    name: 'Ramo Petite Tulipanes Rosa',
-    badge: 'AGRADECIMIENTO',
-    description:
-      'Doce tulipanes holandeses rosados envueltos en papel libre de ácido y listón de seda.',
-    price: 540,
-    image_url: sombrereraPeoniasSarah,
-    category: 'Agradecimiento',
-    tone: 'rosa',
-    stemGroup: '12',
-    popularity: 11,
-    is_available: true,
-  },
-  {
-    id: 15,
-    collection: 'COLECCIÓN NUPCIAL',
-    name: 'Bouquet Cascada Marfil',
-    badge: 'NUPCIAL',
-    description:
-      'Composición orgánica de cincuenta tallos con orquídeas phalaenopsis y rosas crema.',
-    price: 2290,
-    image_url: orquideaDobleTallo,
-    category: 'Nupcial',
-    tone: 'blanco',
-    stemGroup: '50',
-    popularity: 10,
-    is_available: true,
-  },
-  {
-    id: 16,
-    collection: 'ATELIER DE TEMPORADA',
-    name: 'Arreglo Primaveral Jardín Vivo',
-    badge: 'CUMPLEAÑOS',
-    description:
-      'Mezcla vibrante en paleta coral y amarillo con dalias de temporada y crisantemos botón.',
-    price: 960,
-    image_url: imagenInicio,
-    category: 'Cumpleaños',
-    tone: 'coral',
-    stemGroup: '24',
-    popularity: 9,
-    is_available: true,
-  },
-  {
-    id: 17,
-    collection: 'COMPOSICIONES EN JARRÓN',
-    name: 'Jarrón Lirios Dorados',
-    badge: 'AGRADECIMIENTO',
-    description:
-      'Veinticuatro tallos de lirios asiáticos amarillos y solidago en cristal soplado.',
-    price: 1120,
-    image_url: jarronGirasolesSilvestres,
-    category: 'Agradecimiento',
-    tone: 'amarillo',
-    stemGroup: '24',
-    popularity: 8,
-    is_available: true,
-  },
-  {
-    id: 18,
-    collection: 'GRAN PORTE',
-    name: 'Ramo 50 Rosas Blush & Crema',
-    badge: 'NUPCIAL',
-    description:
-      'Cincuenta tallos de rosa O’Hara rosada y blanca con perfume natural sutil.',
-    price: 2100,
-    image_url: sombrereraPeoniasSarah,
-    category: 'Nupcial',
-    tone: 'rosa',
-    stemGroup: '50',
-    popularity: 7,
-    is_available: true,
-  },
-  {
-    id: 19,
-    collection: 'PETITE BOTÁNICO',
-    name: 'Ramo Petite 12 Rosas Escarlata',
-    badge: 'ANIVERSARIO',
-    description:
-      'Doce rosas rojas de invernadero con ruscus italiano y tarjeta caligráfica.',
-    price: 480,
-    image_url: bouquetRosasRedNaomi,
-    category: 'Aniversario',
-    tone: 'rojo',
-    stemGroup: '12',
-    popularity: 6,
-    is_available: true,
-  },
-  {
-    id: 20,
-    collection: 'COLECCIÓN MAJESTUOSO',
-    name: 'Ramo 100 Tallos Jardín Blanco',
-    badge: 'NUPCIAL',
-    description:
-      'Cien tallos de rosas blancas, lisianthus y alcatraces de gala para recepciones.',
-    price: 2350,
-    image_url: ramoNupcialBianca,
-    category: 'Nupcial',
-    tone: 'blanco',
-    stemGroup: '100',
-    popularity: 5,
-    is_available: true,
-  },
-  {
-    id: 21,
-    collection: 'ESTUDIO BOTÁNICO',
-    name: 'Composición Tallos del Alba',
-    badge: 'AGRADECIMIENTO',
-    description:
-      'Diseño asimétrico en tonos coral suave con claveles antiguos y eucalipto cinerea.',
-    price: 790,
-    image_url: preparandoArreglo,
-    category: 'Agradecimiento',
-    tone: 'coral',
-    stemGroup: '12',
-    popularity: 4,
-    is_available: true,
-  },
-  {
-    id: 22,
-    collection: 'ATELIER DE TEMPORADA',
-    name: 'Bouquet Mimosa & Fresias',
-    badge: 'CUMPLEAÑOS',
-    description:
-      'Ramo luminoso de veinticuatro tallos amarillos con aroma cítrico y follaje fresco.',
-    price: 920,
-    image_url: jarronGirasolesSilvestres,
-    category: 'Cumpleaños',
-    tone: 'amarillo',
-    stemGroup: '24',
-    popularity: 3,
-    is_available: true,
-  },
-  {
-    id: 23,
-    collection: 'SOMBRERERAS DE LUJO',
-    name: 'Sombrerera Rosas & Peonías Blush',
-    badge: 'ANIVERSARIO',
-    description:
-      'Arreglo en sombrerera de terciopelo crema con rosas rosadas y detalles en cera lacrada.',
-    price: 1850,
-    image_url: sombrereraRosasDoble,
-    category: 'Aniversario',
-    tone: 'rosa',
-    stemGroup: 'jarron-sombrerera',
-    popularity: 2,
-    is_available: true,
-  },
-  {
-    id: 24,
-    collection: 'GRAN PORTE',
-    name: 'Ramo 50 Rosas Coral Terracota',
-    badge: 'CUMPLEAÑOS',
-    description:
-      'Cincuenta tallos en degradado coral y terracota con listón de algodón orgánico.',
-    price: 1990,
-    image_url: floresInicio,
-    category: 'Cumpleaños',
-    tone: 'coral',
-    stemGroup: '50',
-    popularity: 1,
-    is_available: true,
-  },
-]
-
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
 const carrito = useCarritoStore()
 
+const productos = ref([])
+const categorias = ref([])
+const cargando = ref(true)
+const error = ref('')
+const favoritosPorProducto = ref({})
+const togglingFavorito = ref(null)
+const precioMaxLimite = ref(3500)
+
 const filtros = reactive({
-  minPrice: PRECIO_MIN_DEFAULT,
-  maxPrice: PRECIO_MAX_DEFAULT,
-  tones: [],
-  stems: [],
-  category: '',
-  sortBy: 'populares',
+  minPrice: PRECIO_MIN_LIMITE,
+  maxPrice: 3500,
+  categoryId: null,
+  soloEnStock: false,
+  sortBy: 'recientes',
 })
 
 const currentPage = ref(1)
 const mobileFiltersOpen = ref(false)
-const favoriteIds = ref(loadInitialFavorites())
 const addedIds = ref({})
 const addTimers = new Map()
 
@@ -438,35 +58,69 @@ const priceFormatter = new Intl.NumberFormat('es-MX', {
   maximumFractionDigits: 2,
 })
 
-function loadInitialFavorites() {
+function esFavorito(productId) {
+  return Boolean(favoritosPorProducto.value[productId])
+}
+
+async function cargarDatos() {
+  cargando.value = true
+  error.value = ''
   try {
-    const saved = JSON.parse(localStorage.getItem(FAVORITES_STORAGE_KEY) || '[]')
-    return Array.isArray(saved) ? saved : []
+    const [listaProductos, listaCategorias] = await Promise.all([
+      obtenerProductos(),
+      obtenerCategorias(),
+    ])
+
+    const activos = listaProductos.filter((p) => p.is_active !== false)
+    productos.value = activos
+    categorias.value = Array.isArray(listaCategorias) ? listaCategorias : []
+
+    const maxPrecio = activos.reduce((max, p) => Math.max(max, Number(p.price || 0)), 0)
+    const techo = Math.max(3500, Math.ceil(maxPrecio / PRECIO_STEP) * PRECIO_STEP)
+    precioMaxLimite.value = techo
+    filtros.maxPrice = techo
+
+    if (route.query.categoria) {
+      const catId = Number(route.query.categoria)
+      if (!Number.isNaN(catId) && catId > 0) {
+        filtros.categoryId = catId
+      }
+    }
+
+    if (auth.estaLogueado && auth.userId) {
+      try {
+        const favoritos = await obtenerFavoritosDeUsuario(auth.userId)
+        const mapa = {}
+        for (const fav of favoritos) {
+          const prodId = fav.productId ?? fav.product?.id
+          if (prodId) mapa[prodId] = fav.id
+        }
+        favoritosPorProducto.value = mapa
+      } catch {
+        favoritosPorProducto.value = {}
+      }
+    } else {
+      favoritosPorProducto.value = {}
+    }
   } catch {
-    return []
+    error.value =
+      'No pudimos cargar el catálogo de flores. Verifica que el servidor esté encendido.'
+  } finally {
+    cargando.value = false
   }
 }
 
-watch(
-  favoriteIds,
-  (ids) => {
-    try {
-      localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(ids))
-    } catch {
-      // Ignora errores de almacenamiento en navegación privada
-    }
-  },
-  { deep: true },
-)
+onMounted(cargarDatos)
 
 const activeFilterCount = computed(() => {
   let count = 0
-  if (filtros.minPrice !== PRECIO_MIN_DEFAULT || filtros.maxPrice !== PRECIO_MAX_DEFAULT) {
+  if (filtros.minPrice > PRECIO_MIN_LIMITE || filtros.maxPrice < precioMaxLimite.value) {
     count += 1
   }
-  count += filtros.tones.length
-  count += filtros.stems.length
-  if (filtros.category) {
+  if (filtros.categoryId !== null) {
+    count += 1
+  }
+  if (filtros.soloEnStock) {
     count += 1
   }
   return count
@@ -475,14 +129,14 @@ const activeFilterCount = computed(() => {
 const formattedPriceRange = computed(() => {
   const minText = `$${integerFormatter.format(filtros.minPrice)}`
   const maxText =
-    filtros.maxPrice >= PRECIO_MAX_LIMITE
-      ? `$${integerFormatter.format(PRECIO_MAX_LIMITE)}+`
+    filtros.maxPrice >= precioMaxLimite.value
+      ? `$${integerFormatter.format(precioMaxLimite.value)}+`
       : `$${integerFormatter.format(filtros.maxPrice)}`
   return `${minText} - ${maxText} MXN`
 })
 
 const trackStyle = computed(() => {
-  const total = PRECIO_MAX_LIMITE - PRECIO_MIN_LIMITE
+  const total = Math.max(1, precioMaxLimite.value - PRECIO_MIN_LIMITE)
   const left = ((filtros.minPrice - PRECIO_MIN_LIMITE) / total) * 100
   const right = ((filtros.maxPrice - PRECIO_MIN_LIMITE) / total) * 100
   return {
@@ -491,18 +145,19 @@ const trackStyle = computed(() => {
   }
 })
 
-const minThumbOnTop = computed(() => filtros.minPrice > PRECIO_MAX_LIMITE - 300)
+const minThumbOnTop = computed(() => filtros.minPrice > precioMaxLimite.value - 300)
 
 const filteredProducts = computed(() => {
-  const result = CATALOGO_FLORES.filter((product) => {
+  const result = productos.value.filter((product) => {
     const matchesMin = product.price >= filtros.minPrice
     const matchesMax =
-      filtros.maxPrice >= PRECIO_MAX_LIMITE || product.price <= filtros.maxPrice
-    const matchesTone = filtros.tones.length === 0 || filtros.tones.includes(product.tone)
-    const matchesStem = filtros.stems.length === 0 || filtros.stems.includes(product.stemGroup)
-    const matchesCategory = !filtros.category || product.category === filtros.category
+      filtros.maxPrice >= precioMaxLimite.value || product.price <= filtros.maxPrice
+    const prodCategoryId = Number(product.categoryId ?? product.category?.id)
+    const matchesCategory =
+      filtros.categoryId === null || prodCategoryId === Number(filtros.categoryId)
+    const matchesStock = !filtros.soloEnStock || product.stock > 0
 
-    return matchesMin && matchesMax && matchesTone && matchesStem && matchesCategory
+    return matchesMin && matchesMax && matchesCategory && matchesStock
   })
 
   return [...result].sort((a, b) => {
@@ -515,7 +170,7 @@ const filteredProducts = computed(() => {
     if (filtros.sortBy === 'nombre-asc') {
       return a.name.localeCompare(b.name, 'es')
     }
-    return b.popularity - a.popularity
+    return b.id - a.id
   })
 })
 
@@ -554,9 +209,8 @@ watch(
   () => [
     filtros.minPrice,
     filtros.maxPrice,
-    filtros.tones.join(','),
-    filtros.stems.join(','),
-    filtros.category,
+    filtros.categoryId,
+    filtros.soloEnStock,
     filtros.sortBy,
   ],
   () => {
@@ -576,34 +230,15 @@ function formatProductPrice(price) {
   return `$${priceFormatter.format(price)}`
 }
 
-function toggleTone(toneId) {
-  const index = filtros.tones.indexOf(toneId)
-  if (index === -1) {
-    filtros.tones.push(toneId)
-  } else {
-    filtros.tones.splice(index, 1)
-  }
-}
-
-function toggleStem(stemId) {
-  const index = filtros.stems.indexOf(stemId)
-  if (index === -1) {
-    filtros.stems.push(stemId)
-  } else {
-    filtros.stems.splice(index, 1)
-  }
-}
-
-function selectCategory(category) {
-  filtros.category = filtros.category === category ? '' : category
+function selectCategory(categoryId) {
+  filtros.categoryId = filtros.categoryId === categoryId ? null : categoryId
 }
 
 function resetFilters() {
-  filtros.minPrice = PRECIO_MIN_DEFAULT
-  filtros.maxPrice = PRECIO_MAX_DEFAULT
-  filtros.tones = []
-  filtros.stems = []
-  filtros.category = ''
+  filtros.minPrice = PRECIO_MIN_LIMITE
+  filtros.maxPrice = precioMaxLimite.value
+  filtros.categoryId = null
+  filtros.soloEnStock = false
   currentPage.value = 1
 }
 
@@ -612,22 +247,45 @@ function applyFilters() {
   mobileFiltersOpen.value = false
 }
 
-function toggleFavorite(productId) {
-  const index = favoriteIds.value.indexOf(productId)
-  if (index === -1) {
-    favoriteIds.value.push(productId)
-  } else {
-    favoriteIds.value.splice(index, 1)
+async function toggleFavorite(productId) {
+  if (!auth.estaLogueado || !auth.userId) {
+    router.push({ name: 'iniciar-sesion', query: { redirect: '/flores' } })
+    return
+  }
+  if (togglingFavorito.value === productId) return
+
+  togglingFavorito.value = productId
+  try {
+    const favoriteId = favoritosPorProducto.value[productId]
+    if (favoriteId) {
+      await eliminarFavorito(favoriteId)
+      const copia = { ...favoritosPorProducto.value }
+      delete copia[productId]
+      favoritosPorProducto.value = copia
+    } else {
+      const creado = await agregarFavorito(auth.userId, productId)
+      favoritosPorProducto.value = {
+        ...favoritosPorProducto.value,
+        [productId]: creado.id,
+      }
+    }
+  } catch (err) {
+    error.value = err.message || 'No se pudo actualizar favoritos.'
+  } finally {
+    togglingFavorito.value = null
   }
 }
 
 function addToCart(product) {
+  if (product.stock <= 0) return
+
   carrito.agregar(
     {
       id: product.id,
       name: product.name,
       price: product.price,
-      image_url: product.image_url,
+      stock: product.stock,
+      image_url: product.image_url || imagenRespaldo,
     },
     1,
   )
@@ -763,7 +421,7 @@ onBeforeUnmount(() => {
               <input
                 type="range"
                 :min="PRECIO_MIN_LIMITE"
-                :max="PRECIO_MAX_LIMITE"
+                :max="precioMaxLimite"
                 :step="PRECIO_STEP"
                 :value="filtros.minPrice"
                 class="range-input"
@@ -774,7 +432,7 @@ onBeforeUnmount(() => {
               <input
                 type="range"
                 :min="PRECIO_MIN_LIMITE"
-                :max="PRECIO_MAX_LIMITE"
+                :max="precioMaxLimite"
                 :step="PRECIO_STEP"
                 :value="filtros.maxPrice"
                 class="range-input"
@@ -785,49 +443,26 @@ onBeforeUnmount(() => {
 
             <div class="price-bounds">
               <span>${{ integerFormatter.format(PRECIO_MIN_LIMITE) }} MXN</span>
-              <span>${{ integerFormatter.format(PRECIO_MAX_LIMITE) }}+ MXN</span>
+              <span>${{ integerFormatter.format(precioMaxLimite) }}+ MXN</span>
             </div>
           </section>
 
           <section class="filter-group">
-            <h3 class="filter-label">TONALIDAD BOTÁNICA</h3>
-            <div class="tones-list">
-              <button
-                v-for="tone in TONALIDADES_BOTANICAS"
-                :key="tone.id"
-                type="button"
-                class="tone-btn"
-                :class="{ 'is-selected': filtros.tones.includes(tone.id) }"
-                :aria-pressed="filtros.tones.includes(tone.id)"
-                @click="toggleTone(tone.id)"
-              >
-                <span
-                  class="tone-dot"
-                  :class="{ 'has-border': tone.hasBorder }"
-                  :style="{ backgroundColor: tone.colorVar }"
-                ></span>
-                <span class="tone-name">{{ tone.label }}</span>
-              </button>
-            </div>
-          </section>
-
-          <section class="filter-group">
-            <h3 class="filter-label">CANTIDAD DE FLORES</h3>
+            <h3 class="filter-label">DISPONIBILIDAD</h3>
             <ul class="stems-list">
-              <li v-for="stem in CANTIDADES_FLORES" :key="stem.id">
+              <li>
                 <label class="stem-check">
                   <input
+                    v-model="filtros.soloEnStock"
                     type="checkbox"
                     class="stem-checkbox-native"
-                    :checked="filtros.stems.includes(stem.id)"
-                    @change="toggleStem(stem.id)"
                   />
                   <span class="stem-box" aria-hidden="true">
                     <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2">
                       <path stroke-linecap="round" stroke-linejoin="round" d="m2.5 6.2 2.3 2.3 4.7-5" />
                     </svg>
                   </span>
-                  <span class="stem-label">{{ stem.label }}</span>
+                  <span class="stem-label">Solo disponibles en stock</span>
                 </label>
               </li>
             </ul>
@@ -835,19 +470,20 @@ onBeforeUnmount(() => {
 
           <section class="filter-group">
             <h3 class="filter-label">CATEGORÍAS</h3>
-            <ul class="categories-list">
-              <li v-for="category in CATEGORIAS_CATALOGO" :key="category">
+            <ul v-if="categorias.length > 0" class="categories-list">
+              <li v-for="category in categorias" :key="category.id">
                 <button
                   type="button"
                   class="category-btn"
-                  :class="{ 'is-selected': filtros.category === category }"
-                  :aria-pressed="filtros.category === category"
-                  @click="selectCategory(category)"
+                  :class="{ 'is-selected': filtros.categoryId === category.id }"
+                  :aria-pressed="filtros.categoryId === category.id"
+                  @click="selectCategory(category.id)"
                 >
-                  <span>{{ category }}</span>
+                  <span>{{ category.name }}</span>
                 </button>
               </li>
             </ul>
+            <p v-else class="stem-label">Sin categorías registradas</p>
           </section>
 
           <button type="button" class="apply-filters-btn" @click="applyFilters">
@@ -885,22 +521,36 @@ onBeforeUnmount(() => {
         </aside>
 
         <div class="catalog-results">
-          <div v-if="paginatedProducts.length > 0" class="products-grid">
+          <div v-if="cargando" class="empty-state">
+            <h3>Cargando catálogo de flores...</h3>
+            <p>Estamos consultando las composiciones disponibles en el atelier.</p>
+          </div>
+
+          <div v-else-if="error" class="empty-state">
+            <h3>No se pudo cargar el catálogo</h3>
+            <p>{{ error }}</p>
+            <button type="button" class="reset-empty-btn" @click="cargarDatos">
+              REINTENTAR
+            </button>
+          </div>
+
+          <div v-else-if="paginatedProducts.length > 0" class="products-grid">
             <article v-for="product in paginatedProducts" :key="product.id" class="product-card">
               <div class="card-media">
                 <RouterLink :to="`/flores/${product.id}`" class="media-link" :aria-label="product.name">
-                  <img :src="product.image_url" :alt="product.name" loading="lazy" />
+                  <img :src="product.image_url || imagenRespaldo" :alt="product.name" loading="lazy" />
                 </RouterLink>
 
-                <span class="card-badge">{{ product.badge }}</span>
+                <span class="card-badge">{{ product.category?.name || 'ZANTEDESCHIA' }}</span>
 
                 <button
                   type="button"
                   class="fav-btn"
-                  :class="{ 'is-fav': favoriteIds.includes(product.id) }"
-                  :aria-pressed="favoriteIds.includes(product.id)"
+                  :class="{ 'is-fav': esFavorito(product.id) }"
+                  :disabled="togglingFavorito === product.id"
+                  :aria-pressed="esFavorito(product.id)"
                   :aria-label="
-                    favoriteIds.includes(product.id)
+                    esFavorito(product.id)
                       ? `Quitar ${product.name} de favoritos`
                       : `Agregar ${product.name} a favoritos`
                   "
@@ -908,7 +558,7 @@ onBeforeUnmount(() => {
                 >
                   <svg
                     viewBox="0 0 24 24"
-                    :fill="favoriteIds.includes(product.id) ? 'currentColor' : 'none'"
+                    :fill="esFavorito(product.id) ? 'currentColor' : 'none'"
                     stroke="currentColor"
                     stroke-width="1.8"
                     aria-hidden="true"
@@ -923,13 +573,17 @@ onBeforeUnmount(() => {
               </div>
 
               <div class="card-body">
-                <span class="collection-label">{{ product.collection }}</span>
+                <span class="collection-label">
+                  {{ product.stock > 0 ? `${product.stock} DISPONIBLES` : 'AGOTADO' }}
+                </span>
 
                 <h3 class="product-name">
                   <RouterLink :to="`/flores/${product.id}`">{{ product.name }}</RouterLink>
                 </h3>
 
-                <p class="product-description">{{ product.description }}</p>
+                <p class="product-description">
+                  {{ product.description || 'Composición floral artesanal de nuestro atelier.' }}
+                </p>
 
                 <div class="card-footer">
                   <div class="price-block">
@@ -944,7 +598,7 @@ onBeforeUnmount(() => {
                     type="button"
                     class="add-btn"
                     :class="{ 'is-added': Boolean(addedIds[product.id]) }"
-                    :disabled="!product.is_available"
+                    :disabled="product.stock <= 0"
                     @click="addToCart(product)"
                   >
                     <svg
@@ -968,7 +622,15 @@ onBeforeUnmount(() => {
                       <path d="M6 7h12l-1 12H7L6 7Z" />
                       <path d="M9 7V5a3 3 0 1 1 6 0v2" />
                     </svg>
-                    <span>{{ addedIds[product.id] ? 'AÑADIDO' : 'AÑADIR' }}</span>
+                    <span>
+                      {{
+                        product.stock <= 0
+                          ? 'AGOTADO'
+                          : addedIds[product.id]
+                            ? 'AÑADIDO'
+                            : 'AÑADIR'
+                      }}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -978,8 +640,8 @@ onBeforeUnmount(() => {
           <div v-else class="empty-state">
             <h3>Sin arreglos disponibles con estos filtros</h3>
             <p>
-              Ajusta el rango de precio, tonalidad o categoría para descubrir otras composiciones
-              disponibles en el atelier.
+              Ajusta el rango de precio, disponibilidad o categoría para descubrir otras
+              composiciones disponibles en el atelier.
             </p>
             <button type="button" class="reset-empty-btn" @click="resetFilters">
               LIMPIAR FILTROS

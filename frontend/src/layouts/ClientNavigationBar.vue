@@ -68,7 +68,13 @@
         <div class="iconosAccion">
 
           <!-- Usuario -->
-          <a href="#" class="icono-link">
+          <RouterLink
+            :to="auth.estaLogueado ? '/perfil' : '/iniciar-sesion'"
+            class="icono-link"
+            :title="auth.estaLogueado ? 'Mi perfil' : 'Iniciar sesión'"
+            :aria-label="auth.estaLogueado ? 'Mi perfil' : 'Iniciar sesión'"
+            @click="menuOpen = false"
+          >
             <svg
               xmlns="http://www.w3.org/2000/svg"
               fill="none"
@@ -79,10 +85,16 @@
               <circle cx="12" cy="8" r="4" />
               <path d="M4 20c0-4 3.5-6 8-6s8 2 8 6" />
             </svg>
-          </a>
+          </RouterLink>
 
           <!-- Carrito -->
-          <a href="#" class="icono-link">
+          <RouterLink
+            to="/carrito"
+            class="icono-link icono-carrito"
+            title="Ver carrito"
+            aria-label="Ver carrito"
+            @click="menuOpen = false"
+          >
             <svg
               xmlns="http://www.w3.org/2000/svg"
               fill="none"
@@ -93,7 +105,10 @@
               <path d="M6 7h12l-1 12H7L6 7z" />
               <path d="M9 7V5a3 3 0 1 1 6 0v2" />
             </svg>
-          </a>
+            <span v-if="carrito.totalPiezas > 0" class="carrito-badge">
+              {{ carrito.totalPiezas > 99 ? '99+' : carrito.totalPiezas }}
+            </span>
+          </RouterLink>
 
           <!-- Menú móvil -->
           <button
@@ -115,8 +130,12 @@
 <script setup>
 import { ref } from 'vue'
 import logo from '@/assets/imagenes/flower-shop-logo.png'
+import { useAuthStore } from '@/stores/auth'
+import { useCarritoStore } from '@/stores/carrito'
 
 const menuOpen = ref(false)
+const auth = useAuthStore()
+const carrito = useCarritoStore()
 </script>
 
 <style scoped>
@@ -220,6 +239,27 @@ const menuOpen = ref(false)
 .icono-link svg {
   width: 24px;
   height: 24px;
+}
+
+.icono-carrito {
+  position: relative;
+}
+
+.carrito-badge {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background-color: #2f4f3e;
+  color: #f4f1ec;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
 }
 
 .menu-toggle {

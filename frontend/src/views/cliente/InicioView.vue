@@ -87,28 +87,47 @@
           </p>
         </div>
 
-        <div class="cards-grid">
+        <p v-if="cargando" class="estado-catalogo">Cargando arreglos de temporada...</p>
+
+        <div v-else-if="error" class="estado-catalogo estado-error">
+          <p>{{ error }}</p>
+          <button type="button" class="btn-reintentar" @click="cargarCatalogo">Reintentar</button>
+        </div>
+
+        <p v-else-if="catalogoFlores.length === 0" class="estado-catalogo">
+          Aún no hay arreglos publicados en el catálogo.
+        </p>
+
+        <div v-else class="cards-grid">
           <article v-for="flor in catalogoFlores" :key="flor.id" class="flower-card">
             <div class="card-image-wrap">
-              <span class="tag-pill">{{ flor.etiqueta }}</span>
+              <span class="tag-pill">{{ flor.category?.name || 'Zantedeschia' }}</span>
               <button
                 class="fav-btn"
-                :class="{ 'is-fav': flor.favorito }"
-                @click="flor.favorito = !flor.favorito"
+                :class="{ 'is-fav': esFavorito(flor.id) }"
+                :disabled="togglingFavorito === flor.id"
+                @click="toggleFavorito(flor)"
                 aria-label="Agregar a favoritos"
               >
-                <svg viewBox="0 0 24 24" :fill="flor.favorito ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.7">
-                  <path d="M12 20.5s-6.8-4.4-9-8.8C1.2 8.2 3.6 5 7 5c1.9 0 3.6 1 5 2.6C13.4 6 15.1 5 17 5c3.4 0 5.8 3.2 4 6.7-2.2 4.4-9 8.8-9 8.8Z" />
+                <svg
+                  viewBox="0 0 24 24"
+                  :fill="esFavorito(flor.id) ? 'currentColor' : 'none'"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                >
+                  <path
+                    d="M12 20.5s-6.8-4.4-9-8.8C1.2 8.2 3.6 5 7 5c1.9 0 3.6 1 5 2.6C13.4 6 15.1 5 17 5c3.4 0 5.8 3.2 4 6.7-2.2 4.4-9 8.8-9 8.8Z"
+                  />
                 </svg>
               </button>
-              <img :src="flor.imagen" :alt="flor.nombre" />
+              <img :src="flor.image_url || imagenInicio" :alt="flor.name" />
             </div>
 
             <div class="card-body">
-              <h3>{{ flor.nombre }}</h3>
-              <p>{{ flor.descripcion }}</p>
+              <h3>{{ flor.name }}</h3>
+              <p>{{ flor.description || 'Arreglo artesanal seleccionado en nuestro atelier.' }}</p>
               <div class="card-footer">
-                <span class="price">Desde ${{ flor.precio }} MXN</span>
+                <span class="price">Desde ${{ formatearPrecio(flor.price) }} MXN</span>
                 <RouterLink :to="`/flores/${flor.id}`" class="more-link">
                   VER MÁS →
                 </RouterLink>
@@ -207,64 +226,121 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import { obtenerProductos } from '@/services/productosService'
+import {
+  obtenerFavoritosDeUsuario,
+  agregarFavorito,
+  eliminarFavorito,
+} from '@/services/favoritosService'
 import imagenInicio from '@/assets/imagenes/imagenes-InicioVista/imagen-vista-inicio.png'
-import imagenFlores from '@/assets/imagenes//imagenes-InicioVista/flores-inicio.jpg'
-const catalogoFlores = ref([
-  {
-    id: 1,
-    nombre: 'Rosas',
-    etiqueta: 'BODA',
-    precio: 480,
-    descripcion: 'Variedades de rosas con los mejores aromas y presentaciones.',
-    imagen: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=700&q=85',
-    favorito: false
-  },
-  {
-    id: 2,
-    nombre: 'Girasoles',
-    etiqueta: 'FLORES AMARILLAS',
-    precio: 390,
-    descripcion: 'Flores maravillosas, tanto por su tamaño como por su color tan característico que le dan felicidad a quien las recibe.',
-    imagen: 'https://images.unsplash.com/photo-1597848212624-a19eb35e2651?auto=format&fit=crop&w=700&q=85',
-    favorito: false
-  },
-  {
-    id: 3,
-    nombre: 'Tulipanes',
-    etiqueta: 'DECORACION DE INTERIOR',
-    precio: 560,
-    descripcion: 'Flores elegantes y con gran variedad de colores para cada tipo de ocasión.',
-    imagen: 'https://images.unsplash.com/photo-1520763185298-1b434c919102?auto=format&fit=crop&w=700&q=85',
-    favorito: false
-  },
-  {
-    id: 4,
-    nombre: 'Gerberas',
-    etiqueta: 'DÍA DE MUERTOS',
-    precio: 360,
-    descripcion: 'Gran variedad de gerberas vistosas y de gran variedad de colores.',
-    imagen: 'https://images.unsplash.com/photo-1508784411316-02b8cd4d3a3a?auto=format&fit=crop&w=700&q=85',
-    favorito: false
+import imagenFlores from '@/assets/imagenes/imagenes-InicioVista/flores-inicio.jpg'
+
+const router = useRouter()
+const auth = useAuthStore()
+
+const catalogoFlores = ref([])
+const cargando = ref(true)
+const error = ref('')
+const favoritosPorProducto = ref({})
+const togglingFavorito = ref(null)
+
+function formatearPrecio(precio) {
+  return Number(precio || 0).toLocaleString('es-MX', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+}
+
+function esFavorito(productId) {
+  return Boolean(favoritosPorProducto.value[productId])
+}
+
+async function cargarCatalogo() {
+  cargando.value = true
+  error.value = ''
+  try {
+    const productos = await obtenerProductos()
+    catalogoFlores.value = productos.filter((p) => p.is_active !== false).slice(0, 4)
+
+    if (auth.estaLogueado && auth.userId) {
+      try {
+        const favoritos = await obtenerFavoritosDeUsuario(auth.userId)
+        const mapa = {}
+        for (const fav of favoritos) {
+          const prodId = fav.productId ?? fav.product?.id
+          if (prodId) mapa[prodId] = fav.id
+        }
+        favoritosPorProducto.value = mapa
+      } catch {
+        favoritosPorProducto.value = {}
+      }
+    } else {
+      favoritosPorProducto.value = {}
+    }
+  } catch {
+    error.value =
+      'No pudimos cargar el catálogo en este momento. Verifica que el servidor esté encendido.'
+  } finally {
+    cargando.value = false
   }
-])
+}
+
+async function toggleFavorito(flor) {
+  if (!auth.estaLogueado || !auth.userId) {
+    router.push({ name: 'iniciar-sesion', query: { redirect: '/' } })
+    return
+  }
+  if (togglingFavorito.value === flor.id) return
+
+  togglingFavorito.value = flor.id
+  try {
+    const favoriteId = favoritosPorProducto.value[flor.id]
+    if (favoriteId) {
+      await eliminarFavorito(favoriteId)
+      const copia = { ...favoritosPorProducto.value }
+      delete copia[flor.id]
+      favoritosPorProducto.value = copia
+    } else {
+      const creado = await agregarFavorito(auth.userId, flor.id)
+      favoritosPorProducto.value = {
+        ...favoritosPorProducto.value,
+        [flor.id]: creado.id,
+      }
+    }
+  } catch (err) {
+    error.value = err.message || 'No se pudo actualizar favoritos.'
+  } finally {
+    togglingFavorito.value = null
+  }
+}
+
+onMounted(cargarCatalogo)
 
 const beneficios = [
   {
     titulo: 'Las mejores flores de calidad',
-    texto: 'Selección matutina con hidratación fría garantizada para preservar frescura y aroma por días prolongados.',
-    imagen: 'https://images.unsplash.com/photo-1526047932273-341f2a7631f9?auto=format&fit=crop&w=300&q=80'
+    texto:
+      'Selección matutina con hidratación fría garantizada para preservar frescura y aroma por días prolongados.',
+    imagen:
+      'https://images.unsplash.com/photo-1526047932273-341f2a7631f9?auto=format&fit=crop&w=300&q=80',
   },
   {
     titulo: 'Los mejores detalles están aquí',
-    texto: 'Empaque artesanal ecológico, sellos lacrados en cera y tarjeta caligráfica con tu mensaje personalizado.',
-    imagen: 'https://images.unsplash.com/photo-1513201099705-a9746e1e201f?auto=format&fit=crop&w=300&q=80'
+    texto:
+      'Empaque artesanal ecológico, sellos lacrados en cera y tarjeta caligráfica con tu mensaje personalizado.',
+    imagen:
+      'https://images.unsplash.com/photo-1513201099705-a9746e1e201f?auto=format&fit=crop&w=300&q=80',
   },
   {
     titulo: 'Entrega puntual garantizada',
-    texto: 'Vehículos climatizados que cuidan la temperatura botánica y rastreo en tiempo real hasta su destino final.',
-    imagen: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=300&q=80'
-  }
+    texto:
+      'Vehículos climatizados que cuidan la temperatura botánica y rastreo en tiempo real hasta su destino final.',
+    imagen:
+      'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=300&q=80',
+  },
 ]
 </script>
 
@@ -810,5 +886,35 @@ const beneficios = [
     margin-top: 1rem;
     max-width: 100%;
   }
+}
+
+.estado-catalogo {
+  text-align: center;
+  color: #7c827d;
+  font-size: 0.9rem;
+  padding: 2.5rem 1rem;
+}
+
+.estado-error {
+  color: #8b2635;
+}
+
+.btn-reintentar {
+  margin-top: 0.85rem;
+  padding: 0.55rem 1.25rem;
+  border: 1px solid #182c22;
+  background-color: transparent;
+  color: #182c22;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.btn-reintentar:hover {
+  background-color: #182c22;
+  color: #ffffff;
 }
 </style>
