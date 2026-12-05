@@ -1,54 +1,1429 @@
 <script setup>
-// Le toca a Yuri — issue #27
-// Mi perfil (RF-USER-12, 14, 17), frame "Mi Perfil" del Figma
-// en el figma viene junto con las pantallas del cliente, por eso es de Yuri
-import { reactive } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+
+import flowerShopLogo from '@/assets/imagenes/flower-shop-logo.png'
+import ramoNupcialBianca from '@/assets/imagenes/imagenes-CatalogoVista/ramo-nupcial-bianca.jpg'
+import bouquetRosasRedNaomi from '@/assets/imagenes/imagenes-CatalogoVista/bouquet-rosas-red-naomi.jpg'
+import jarronGirasolesSilvestres from '@/assets/imagenes/imagenes-CatalogoVista/jarron-girasoles-silvestres.jpg'
 
 const auth = useAuthStore()
 const router = useRouter()
 
-const datos = reactive({
-  first_name: auth.usuario?.first_name ?? '',
-  last_name: auth.usuario?.last_name ?? '',
-  second_last_name: auth.usuario?.second_last_name ?? '',
-  email: auth.usuario?.email ?? '',
-  phone: auth.usuario?.phone ?? '',
+const nombreUsuario = [
+  auth.usuario?.first_name,
+  auth.usuario?.last_name,
+  auth.usuario?.second_last_name,
+]
+  .filter(Boolean)
+  .join(' ')
+
+const nombreCortoUsuario = [auth.usuario?.first_name, auth.usuario?.last_name]
+  .filter(Boolean)
+  .join(' ')
+
+const perfil = reactive({
+  nombreCorto: nombreCortoUsuario || 'Valeria Montesinos',
+  nombreCompleto: nombreUsuario || 'Valeria Montesinos Garza',
+  telefono: auth.usuario?.phone || '+52 871 349 9021',
+  correo: auth.usuario?.email || 'valeria.montesinos@lagunaarte.com',
+  miembroNo: 'ZAN-8924',
+  ciudad: 'TORREÓN',
+  nivelCliente: 'Coleccionista Botánico',
+  entregasActivas: '1 en camino',
+  antiguedad: 'Desde Abril, 2023',
+  arreglosRecibidos: '14 Creaciones',
 })
 
-function guardar() {
+const seguridad = reactive({
+  actual: '',
+  nueva: '',
+  confirmar: '',
+})
+
+const verActual = ref(false)
+const verNueva = ref(false)
+const verConfirmar = ref(false)
+
+const avatarPreview = ref(flowerShopLogo)
+const avatarInputRef = ref(null)
+const avatarObjectUrl = ref(null)
+
+const feedbackMensaje = ref('')
+const feedbackTipo = ref('')
+
+const favoritosPreview = [
+  { id: 1, name: 'Alcatraces Holandeses', image_url: ramoNupcialBianca },
+  { id: 2, name: 'Rosas Red Naomi', image_url: bouquetRosasRedNaomi },
+  { id: 3, name: 'Jarrón Silvestre', image_url: jarronGirasolesSilvestres },
+]
+
+const criteriosSeguridad = computed(() => [
+  {
+    id: 'length',
+    text: 'Mínimo 8 caracteres alfanuméricos',
+    ok: seguridad.nueva.length >= 8,
+  },
+  {
+    id: 'upper-num',
+    text: 'Al menos una letra mayúscula y un número',
+    ok: /[A-Z]/.test(seguridad.nueva) && /\d/.test(seguridad.nueva),
+  },
+  {
+    id: 'distinct',
+    text: 'Diferente a tus últimas 3 claves de acceso',
+    ok: seguridad.nueva.length > 0 && seguridad.nueva !== seguridad.actual,
+  },
+])
+
+function abrirSelectorAvatar() {
+  avatarInputRef.value?.click()
+}
+
+function onAvatarChange(event) {
+  const file = event.target.files?.[0]
+  if (!file) return
+
+  if (avatarObjectUrl.value) {
+    URL.revokeObjectURL(avatarObjectUrl.value)
+  }
+  const url = URL.createObjectURL(file)
+  avatarObjectUrl.value = url
+  avatarPreview.value = url
+}
+
+function guardarCambios() {
+  feedbackMensaje.value = ''
+  feedbackTipo.value = ''
+
+  if (!seguridad.actual.trim()) {
+    feedbackTipo.value = 'error'
+    feedbackMensaje.value = 'Ingresa tu contraseña actual para guardar los cambios.'
+    return
+  }
+
+  if (seguridad.nueva && seguridad.nueva !== seguridad.confirmar) {
+    feedbackTipo.value = 'error'
+    feedbackMensaje.value = 'La nueva contraseña y su confirmación no coinciden.'
+    return
+  }
+
   // TODO: PATCH /users/:id
+  feedbackTipo.value = 'ok'
+  feedbackMensaje.value = 'Cambios validados y listos para sincronizar con el backend.'
 }
 
 function salir() {
   auth.cerrarSesion()
   router.push({ name: 'inicio' })
 }
+
+onBeforeUnmount(() => {
+  if (avatarObjectUrl.value) {
+    URL.revokeObjectURL(avatarObjectUrl.value)
+  }
+})
 </script>
 
 <template>
-  <section class="vista">
-    <h1>Mi perfil</h1>
+  <div class="profile-page">
+    <div class="profile-container">
+      <!-- 1. ENCABEZADO -->
+      <header class="profile-header">
+        <div class="profile-intro">
+          <p class="member-eyebrow">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M12 3.5c3.5 2.5 5 5.6 5 8.8a5 5 0 1 1-10 0c0-3.2 1.5-6.3 5-8.8Z"
+              />
+              <path stroke-linecap="round" d="M12 10v10.5" />
+            </svg>
+            <span>MIEMBRO ATELIER NO. {{ perfil.miembroNo }} • {{ perfil.ciudad }}</span>
+          </p>
 
-    <div class="dos-columnas">
-      <form class="formulario" @submit.prevent="guardar">
-        <h2>Datos personales</h2>
-        <label class="campo">Nombre <input v-model="datos.first_name" /></label>
-        <label class="campo">Apellido paterno <input v-model="datos.last_name" /></label>
-        <label class="campo">Apellido materno <input v-model="datos.second_last_name" /></label>
-        <label class="campo">Correo <input v-model="datos.email" type="email" /></label>
-        <label class="campo">Teléfono <input v-model="datos.phone" type="tel" /></label>
-        <button type="submit" class="boton">Guardar cambios</button>
-      </form>
+          <h1 class="profile-title">Mi Perfil &amp; Preferencias Florales</h1>
 
-      <aside class="tarjeta">
-        <h2>Mis direcciones</h2>
-        <!-- TODO: listar las direcciones guardadas (customer_addresses) -->
-        <p class="pendiente">Aún no hay direcciones</p>
+          <p class="profile-subtitle">
+            Gestiona tu información personal, seguridad de cuenta y fechas memorables para entregas
+            exclusivas en Torreón, Gómez Palacio y Lerdo.
+          </p>
+        </div>
 
-        <button type="button" class="boton-secundario" @click="salir">Cerrar sesión</button>
-      </aside>
+        <div class="member-status-card" aria-label="Resumen de membresía">
+          <div class="status-tier">
+            <span class="status-badge-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                <circle cx="12" cy="9.5" r="4.5" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="m9.5 13.5-1 6.5 3.5-2 3.5 2-1-6.5" />
+              </svg>
+            </span>
+            <div>
+              <span class="status-kicker">NIVEL DE CLIENTE</span>
+              <strong class="status-value">{{ perfil.nivelCliente }}</strong>
+            </div>
+          </div>
+
+          <span class="status-divider" aria-hidden="true"></span>
+
+          <div class="status-deliveries">
+            <span class="status-kicker">ENTREGAS ACTIVAS</span>
+            <strong class="status-deliveries-value">{{ perfil.entregasActivas }}</strong>
+          </div>
+        </div>
+      </header>
+
+      <!-- 2. CONTENIDO PRINCIPAL EN DOS COLUMNAS -->
+      <div class="profile-layout">
+        <!-- COLUMNA IZQUIERDA -->
+        <div class="profile-main-col">
+          <!-- Tarjeta de Identidad -->
+          <section class="profile-card identity-card" aria-label="Resumen de cuenta">
+            <div class="avatar-wrap">
+              <img :src="avatarPreview" :alt="perfil.nombreCorto" class="avatar-image" />
+              <button
+                type="button"
+                class="avatar-edit-btn"
+                aria-label="Cambiar foto de perfil"
+                @click="abrirSelectorAvatar"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M4 8.5A2 2 0 0 1 6 6.5h2.2l1.3-1.8h5l1.3 1.8H18a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8.5Z"
+                  />
+                  <circle cx="12" cy="12.5" r="3" />
+                </svg>
+              </button>
+              <input
+                ref="avatarInputRef"
+                type="file"
+                accept="image/*"
+                class="sr-only"
+                @change="onAvatarChange"
+              />
+            </div>
+
+            <div class="identity-details">
+              <h2 class="identity-name">{{ perfil.nombreCorto }}</h2>
+              <p class="identity-email">{{ perfil.correo }}</p>
+
+              <div class="identity-stats">
+                <div class="stat-item">
+                  <span class="stat-label">ANTIGÜEDAD ATELIER</span>
+                  <strong class="stat-value">{{ perfil.antiguedad }}</strong>
+                </div>
+
+                <div class="stat-item">
+                  <span class="stat-label">ARREGLOS RECIBIDOS</span>
+                  <strong class="stat-value">{{ perfil.arreglosRecibidos }}</strong>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Tarjeta de Información Personal & Contacto -->
+          <section class="profile-card info-card" aria-label="Información personal y contacto">
+            <div class="card-section-header">
+              <span class="card-icon-box" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                  <circle cx="12" cy="8.5" r="3.5" />
+                  <path stroke-linecap="round" d="M5.5 19.5c0-3.3 2.9-5.2 6.5-5.2s6.5 1.9 6.5 5.2" />
+                </svg>
+              </span>
+
+              <div>
+                <h2 class="card-section-title">Información Personal &amp; Contacto</h2>
+                <p class="card-section-subtitle">
+                  Datos utilizados para remisión de pedidos y confirmaciones de entrega
+                </p>
+              </div>
+            </div>
+
+            <div class="info-form-grid">
+              <div class="info-row-two">
+                <div class="soft-field-group">
+                  <label for="profile-fullname" class="field-kicker">NOMBRE COMPLETO</label>
+                  <div class="soft-input-box">
+                    <input
+                      id="profile-fullname"
+                      v-model="perfil.nombreCompleto"
+                      type="text"
+                      class="soft-input"
+                    />
+                    <span class="soft-input-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          d="M15.5 5.5 18.5 8.5 8 19H5v-3L15.5 5.5Z"
+                        />
+                      </svg>
+                    </span>
+                  </div>
+                </div>
+
+                <div class="soft-field-group">
+                  <label for="profile-phone" class="field-kicker">TELÉFONO MÓVIL (WHATSAPP)</label>
+                  <div class="soft-input-box">
+                    <input
+                      id="profile-phone"
+                      v-model="perfil.telefono"
+                      type="tel"
+                      class="soft-input"
+                    />
+                    <span class="soft-input-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                        <rect x="7" y="3.5" width="10" height="17" rx="2" />
+                        <path stroke-linecap="round" d="M11 17.5h2" />
+                      </svg>
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="soft-field-group">
+                <div class="email-label-row">
+                  <label for="profile-email" class="field-kicker">CORREO ELECTRÓNICO PRINCIPAL</label>
+                  <span class="verified-tag">
+                    <span class="verified-dot" aria-hidden="true"></span>
+                    <span>Verificado</span>
+                  </span>
+                </div>
+
+                <div class="soft-input-box">
+                  <input
+                    id="profile-email"
+                    v-model="perfil.correo"
+                    type="email"
+                    class="soft-input"
+                  />
+                  <span class="soft-input-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                      <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+                      <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 7 7.5 5.5L19.5 7" />
+                    </svg>
+                  </span>
+                </div>
+
+                <p class="field-footnote">
+                  Para confirmar el cambio de correo electrónico, se solicitará tu contraseña actual
+                  más adelante.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Tarjeta Tus Flores Favoritas Registradas -->
+          <section class="favorites-preview-card" aria-label="Tus flores favoritas registradas">
+            <div class="fav-preview-header">
+              <span class="fav-preview-kicker">TUS FLORES FAVORITAS REGISTRADAS</span>
+              <RouterLink to="/favoritos" class="fav-preview-link">Explorar Favoritos →</RouterLink>
+            </div>
+
+            <div class="fav-mini-grid">
+              <RouterLink
+                v-for="fav in favoritosPreview"
+                :key="fav.id"
+                :to="`/flores/${fav.id}`"
+                class="fav-mini-card"
+              >
+                <div class="fav-mini-thumb">
+                  <img :src="fav.image_url" :alt="fav.name" loading="lazy" />
+                </div>
+                <span class="fav-mini-name">{{ fav.name }}</span>
+              </RouterLink>
+            </div>
+          </section>
+        </div>
+
+        <!-- COLUMNA DERECHA -->
+        <aside class="profile-side-col" aria-label="Seguridad y sesión activa">
+          <!-- Tarjeta Seguridad & Acceso -->
+          <section class="profile-card security-card">
+            <div class="card-section-header">
+              <span class="card-icon-box" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M12 3.5 5.5 6.3v5.4c0 4.3 2.7 7.9 6.5 9.1 3.8-1.2 6.5-4.8 6.5-9.1V6.3L12 3.5Z"
+                  />
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M12 8.5v5M9.5 11h5"
+                  />
+                </svg>
+              </span>
+
+              <div>
+                <h2 class="card-section-title">Seguridad &amp; Acceso</h2>
+                <p class="card-section-subtitle">
+                  Confirma tu identidad para proteger tus compras y datos
+                </p>
+              </div>
+            </div>
+
+            <div class="security-notice">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <circle cx="8" cy="12" r="3" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11 12h8.5M16.5 12v2.5M19 12v2" />
+              </svg>
+              <p>
+                Para guardar cualquier cambio en tu perfil o actualizar tu clave, debes ingresar tu
+                <strong>contraseña actual</strong>.
+              </p>
+            </div>
+
+            <form class="security-form" @submit.prevent="guardarCambios">
+              <div class="soft-field-group">
+                <div class="password-label-row">
+                  <label for="pwd-current" class="field-kicker">
+                    CONTRASEÑA ACTUAL <span class="required-mark">*</span>
+                  </label>
+                  <RouterLink to="/restablecer-contrasena" class="forgot-link">
+                    ¿La olvidaste?
+                  </RouterLink>
+                </div>
+
+                <div class="soft-input-box">
+                  <input
+                    id="pwd-current"
+                    v-model="seguridad.actual"
+                    :type="verActual ? 'text' : 'password'"
+                    autocomplete="current-password"
+                    placeholder="••••••••••••"
+                    class="soft-input"
+                  />
+                  <button
+                    type="button"
+                    class="eye-toggle-btn"
+                    :aria-label="verActual ? 'Ocultar contraseña actual' : 'Mostrar contraseña actual'"
+                    @click="verActual = !verActual"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12Z"
+                      />
+                      <circle cx="12" cy="12" r="2.5" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="security-divider" aria-hidden="true"></div>
+
+              <div class="soft-field-group">
+                <label for="pwd-new" class="field-kicker">
+                  NUEVA CONTRASEÑA <span class="optional-tag">(opcional)</span>
+                </label>
+
+                <div class="soft-input-box">
+                  <input
+                    id="pwd-new"
+                    v-model="seguridad.nueva"
+                    :type="verNueva ? 'text' : 'password'"
+                    autocomplete="new-password"
+                    placeholder="Solo si deseas renovarla"
+                    class="soft-input"
+                  />
+                  <button
+                    type="button"
+                    class="eye-toggle-btn"
+                    :aria-label="verNueva ? 'Ocultar nueva contraseña' : 'Mostrar nueva contraseña'"
+                    @click="verNueva = !verNueva"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12Z"
+                      />
+                      <circle cx="12" cy="12" r="2.5" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="soft-field-group">
+                <label for="pwd-confirm" class="field-kicker">CONFIRMAR NUEVA CONTRASEÑA</label>
+
+                <div class="soft-input-box">
+                  <input
+                    id="pwd-confirm"
+                    v-model="seguridad.confirmar"
+                    :type="verConfirmar ? 'text' : 'password'"
+                    autocomplete="new-password"
+                    placeholder="Repite la nueva contraseña"
+                    class="soft-input"
+                  />
+                  <button
+                    type="button"
+                    class="eye-toggle-btn"
+                    :aria-label="
+                      verConfirmar ? 'Ocultar confirmación de contraseña' : 'Mostrar confirmación de contraseña'
+                    "
+                    @click="verConfirmar = !verConfirmar"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12Z"
+                      />
+                      <circle cx="12" cy="12" r="2.5" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="criteria-box">
+                <p class="criteria-heading">CRITERIOS DE SEGURIDAD RECOMENDADOS:</p>
+                <ul class="criteria-list">
+                  <li
+                    v-for="criterio in criteriosSeguridad"
+                    :key="criterio.id"
+                    class="criteria-item"
+                    :class="{ 'is-met': criterio.ok }"
+                  >
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="m3.5 8.5 3 3 6-6.5" />
+                    </svg>
+                    <span>{{ criterio.text }}</span>
+                  </li>
+                </ul>
+              </div>
+
+              <p
+                v-if="feedbackMensaje"
+                class="form-feedback"
+                :class="feedbackTipo === 'error' ? 'is-error' : 'is-ok'"
+                role="status"
+              >
+                {{ feedbackMensaje }}
+              </p>
+
+              <button type="submit" class="save-profile-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M5 4.5h11l3 3V19a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5Z"
+                  />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 4.5v5h6v-5M8.5 20v-6h7v6" />
+                </svg>
+                <span>Guardar Cambios del Perfil</span>
+              </button>
+            </form>
+          </section>
+
+          <!-- Tarjeta Sesión Activa -->
+          <section class="profile-card session-card">
+            <div class="card-section-header">
+              <span class="card-icon-box" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                  <rect x="3.5" y="5" width="17" height="11" rx="1.8" />
+                  <path stroke-linecap="round" d="M8.5 19h7M12 16v3" />
+                </svg>
+              </span>
+
+              <div>
+                <h2 class="card-section-title">Sesión Activa</h2>
+                <p class="card-section-subtitle">Dispositivo conectado en este momento</p>
+              </div>
+            </div>
+
+            <div class="device-box">
+              <span class="device-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                  <rect x="4" y="5.5" width="16" height="10.5" rx="1.5" />
+                  <path stroke-linecap="round" d="M2.5 18.5h19" />
+                </svg>
+              </span>
+
+              <div class="device-info">
+                <div class="device-title-row">
+                  <strong class="device-name">MacBook Pro — Chrome Desktop</strong>
+                  <span class="device-badge">ACTUAL</span>
+                </div>
+
+                <p class="device-location">Torreón, Coahuila, México</p>
+
+                <p class="device-meta">
+                  <span class="device-online-dot" aria-hidden="true"></span>
+                  <span>Conectado hace 12 minutos (IP: 187.190.***.***)</span>
+                </p>
+              </div>
+            </div>
+
+            <button type="button" class="logout-btn" @click="salir">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M10 4.5H6a1.5 1.5 0 0 0-1.5 1.5v12A1.5 1.5 0 0 0 6 19.5h4M14.5 16l4-4-4-4M18.5 12H9"
+                />
+              </svg>
+              <span>Cerrar Sesión Segura</span>
+            </button>
+
+            <p class="logout-footnote">
+              Finaliza el acceso en este explorador. Tus favoritos y carritos quedarán guardados.
+            </p>
+          </section>
+        </aside>
+      </div>
     </div>
-  </section>
+  </div>
 </template>
+
+<style scoped>
+.profile-page {
+  --z-bg-page: #faf9f6;
+  --z-bg-surface: #ffffff;
+  --z-bg-soft: #f6f4ef;
+  --z-bg-muted: #efece6;
+  --z-bg-icon: #f2f0ea;
+  --z-bg-notice: #fbf4ee;
+
+  --z-border: #ece7de;
+  --z-border-soft: #e6e0d5;
+  --z-border-notice: #f3e5d8;
+
+  --z-text-primary: #17231b;
+  --z-text-secondary: #5c645e;
+  --z-text-muted: #848985;
+
+  --z-accent-forest: #173b27;
+  --z-accent-forest-hover: #0f291b;
+  --z-accent-terracotta: #8c563c;
+  --z-accent-badge-bg: #dcf2e4;
+  --z-accent-badge-text: #1c6b3e;
+
+  --z-font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --z-font-serif: 'Playfair Display', Georgia, serif;
+
+  --z-radius-sm: 6px;
+  --z-radius-md: 8px;
+  --z-radius-lg: 12px;
+  --z-radius-pill: 999px;
+
+  --z-shadow-card: 0 6px 24px rgba(15, 41, 30, 0.04);
+  --z-transition: 0.2s ease;
+
+  background-color: var(--z-bg-page);
+  color: var(--z-text-primary);
+  font-family: var(--z-font-sans);
+  padding: 1.5rem 1rem 3.5rem;
+}
+
+.profile-container {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 1. Encabezado */
+.profile-header {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  margin-bottom: 1.75rem;
+}
+
+.profile-intro {
+  max-width: 580px;
+}
+
+.member-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.45rem;
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--z-text-muted);
+}
+
+.member-eyebrow svg {
+  width: 13px;
+  height: 13px;
+  color: var(--z-accent-forest);
+  flex-shrink: 0;
+}
+
+.profile-title {
+  margin: 0 0 0.55rem;
+  font-family: var(--z-font-serif);
+  font-size: clamp(1.75rem, 3vw, 2.3rem);
+  font-weight: 500;
+  line-height: 1.12;
+  color: var(--z-accent-forest);
+}
+
+.profile-subtitle {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--z-text-secondary);
+}
+
+.member-status-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.85rem 1.15rem;
+  border: 1px solid var(--z-border);
+  border-radius: var(--z-radius-lg);
+  background-color: var(--z-bg-soft);
+}
+
+.status-tier {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.status-badge-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--z-radius-md);
+  background-color: #e3e6e1;
+  color: var(--z-accent-forest);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.status-badge-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.status-kicker {
+  display: block;
+  font-size: 0.56rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--z-text-muted);
+  margin-bottom: 0.1rem;
+}
+
+.status-value {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--z-text-primary);
+}
+
+.status-divider {
+  width: 1px;
+  height: 28px;
+  background-color: var(--z-border-soft);
+}
+
+.status-deliveries-value {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--z-accent-terracotta);
+}
+
+/* Layout 2 columnas */
+.profile-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.35rem;
+  align-items: start;
+}
+
+.profile-main-col,
+.profile-side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+}
+
+.profile-card {
+  background-color: var(--z-bg-surface);
+  border: 1px solid var(--z-border);
+  border-radius: var(--z-radius-lg);
+  padding: 1.35rem;
+  box-shadow: var(--z-shadow-card);
+}
+
+/* Tarjeta de identidad */
+.identity-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.15rem;
+}
+
+.avatar-wrap {
+  position: relative;
+  width: 82px;
+  height: 82px;
+  border-radius: var(--z-radius-lg);
+  background-color: var(--z-bg-soft);
+  flex-shrink: 0;
+}
+
+.avatar-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: var(--z-radius-lg);
+  display: block;
+}
+
+.avatar-edit-btn {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--z-bg-surface);
+  background-color: var(--z-accent-forest);
+  color: var(--z-bg-surface);
+  display: grid;
+  place-items: center;
+  padding: 5px;
+  cursor: pointer;
+  transition: transform var(--z-transition), background-color var(--z-transition);
+}
+
+.avatar-edit-btn:hover {
+  transform: scale(1.06);
+  background-color: var(--z-accent-forest-hover);
+}
+
+.avatar-edit-btn svg {
+  width: 100%;
+  height: 100%;
+}
+
+.identity-details {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+.identity-name {
+  margin: 0 0 0.2rem;
+  font-family: var(--z-font-serif);
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--z-text-primary);
+}
+
+.identity-email {
+  margin: 0 0 0.85rem;
+  font-size: 0.78rem;
+  color: var(--z-text-secondary);
+  word-break: break-word;
+}
+
+.identity-stats {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.9rem 1.75rem;
+  padding: 0.65rem 0.95rem;
+  border-radius: var(--z-radius-md);
+  background-color: var(--z-bg-soft);
+}
+
+.stat-label {
+  display: block;
+  font-size: 0.56rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--z-text-muted);
+  margin-bottom: 0.12rem;
+}
+
+.stat-value {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--z-text-primary);
+}
+
+/* Cabecera de tarjetas internas */
+.card-section-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 1.2rem;
+}
+
+.card-icon-box {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--z-radius-sm);
+  background-color: var(--z-bg-icon);
+  color: var(--z-accent-forest);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.card-icon-box svg {
+  width: 16px;
+  height: 16px;
+}
+
+.card-section-title {
+  margin: 0 0 0.18rem;
+  font-family: var(--z-font-serif);
+  font-size: 1.12rem;
+  font-weight: 600;
+  color: var(--z-text-primary);
+}
+
+.card-section-subtitle {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: var(--z-text-secondary);
+}
+
+/* Campos en cajas suaves */
+.info-form-grid,
+.security-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.info-row-two {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+.soft-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.email-label-row,
+.password-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.field-kicker {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--z-text-secondary);
+}
+
+.required-mark {
+  color: var(--z-accent-terracotta);
+}
+
+.optional-tag {
+  font-weight: 500;
+  text-transform: lowercase;
+  letter-spacing: 0;
+  color: var(--z-text-muted);
+}
+
+.verified-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--z-accent-badge-text);
+}
+
+.verified-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--z-accent-badge-text);
+}
+
+.forgot-link {
+  font-size: 0.68rem;
+  color: var(--z-text-muted);
+  text-decoration: none;
+}
+
+.forgot-link:hover {
+  color: var(--z-text-primary);
+  text-decoration: underline;
+}
+
+.soft-input-box {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.85rem;
+  min-height: 42px;
+  border: 1px solid transparent;
+  border-radius: var(--z-radius-md);
+  background-color: var(--z-bg-soft);
+  transition: border-color var(--z-transition), background-color var(--z-transition);
+}
+
+.soft-input-box:focus-within {
+  border-color: var(--z-accent-forest);
+  background-color: var(--z-bg-surface);
+}
+
+.soft-input {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0.55rem 0;
+  font-family: var(--z-font-sans);
+  font-size: 0.82rem;
+  color: var(--z-text-primary);
+  outline: none;
+}
+
+.soft-input::placeholder {
+  color: #9ba09b;
+}
+
+.soft-input-icon {
+  width: 15px;
+  height: 15px;
+  color: #6b726d;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.soft-input-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.eye-toggle-btn {
+  border: none;
+  background: transparent;
+  padding: 0.2rem;
+  color: #6b726d;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.eye-toggle-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.field-footnote {
+  margin: 0.1rem 0 0;
+  font-size: 0.68rem;
+  color: var(--z-text-muted);
+}
+
+/* Tarjeta Flores Favoritas Registradas */
+.favorites-preview-card {
+  padding: 1.2rem 1.35rem;
+  border: 1px solid var(--z-border);
+  border-radius: var(--z-radius-lg);
+  background-color: var(--z-bg-soft);
+}
+
+.fav-preview-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.9rem;
+}
+
+.fav-preview-kicker {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--z-text-secondary);
+}
+
+.fav-preview-link {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--z-accent-forest);
+  text-decoration: none;
+}
+
+.fav-preview-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.fav-mini-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+.fav-mini-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  text-decoration: none;
+  color: var(--z-text-primary);
+}
+
+.fav-mini-thumb {
+  aspect-ratio: 16 / 10;
+  border-radius: var(--z-radius-md);
+  overflow: hidden;
+  background-color: var(--z-bg-muted);
+}
+
+.fav-mini-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.3s ease;
+}
+
+.fav-mini-card:hover .fav-mini-thumb img {
+  transform: scale(1.04);
+}
+
+.fav-mini-name {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--z-text-secondary);
+}
+
+/* Seguridad */
+.security-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--z-border-notice);
+  border-radius: var(--z-radius-md);
+  background-color: var(--z-bg-notice);
+  margin-bottom: 1.1rem;
+}
+
+.security-notice svg {
+  width: 15px;
+  height: 15px;
+  margin-top: 0.1rem;
+  color: var(--z-accent-terracotta);
+  flex-shrink: 0;
+}
+
+.security-notice p {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.48;
+  color: #5c493c;
+}
+
+.security-divider {
+  height: 1px;
+  background-color: var(--z-border);
+  margin: 0.15rem 0;
+}
+
+.criteria-box {
+  padding: 0.85rem 0.95rem;
+  border-radius: var(--z-radius-md);
+  background-color: var(--z-bg-soft);
+}
+
+.criteria-heading {
+  margin: 0 0 0.5rem;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--z-text-secondary);
+}
+
+.criteria-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+}
+
+.criteria-item {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.71rem;
+  color: var(--z-text-secondary);
+}
+
+.criteria-item svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  color: var(--z-text-muted);
+}
+
+.criteria-item.is-met {
+  color: var(--z-accent-badge-text);
+}
+
+.criteria-item.is-met svg {
+  color: var(--z-accent-badge-text);
+}
+
+.form-feedback {
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--z-radius-sm);
+  font-size: 0.74rem;
+}
+
+.form-feedback.is-error {
+  background-color: #fdeeee;
+  color: #a12c2c;
+}
+
+.form-feedback.is-ok {
+  background-color: var(--z-accent-badge-bg);
+  color: var(--z-accent-badge-text);
+}
+
+.save-profile-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.85rem 1.1rem;
+  border: none;
+  border-radius: var(--z-radius-md);
+  background-color: var(--z-accent-forest);
+  color: var(--z-bg-surface);
+  font-family: var(--z-font-sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--z-transition), transform var(--z-transition);
+}
+
+.save-profile-btn:hover {
+  background-color: var(--z-accent-forest-hover);
+  transform: translateY(-1px);
+}
+
+.save-profile-btn svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+/* Sesión activa */
+.device-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.9rem;
+  border-radius: var(--z-radius-md);
+  background-color: var(--z-bg-soft);
+  margin-bottom: 1rem;
+}
+
+.device-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--z-radius-sm);
+  background-color: var(--z-bg-surface);
+  color: var(--z-text-primary);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.device-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.device-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.device-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  margin-bottom: 0.2rem;
+}
+
+.device-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--z-text-primary);
+}
+
+.device-badge {
+  padding: 0.16rem 0.48rem;
+  border-radius: var(--z-radius-pill);
+  background-color: var(--z-accent-badge-bg);
+  color: var(--z-accent-badge-text);
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.device-location {
+  margin: 0 0 0.35rem;
+  font-size: 0.72rem;
+  color: var(--z-text-secondary);
+}
+
+.device-meta {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+  font-size: 0.66rem;
+  color: var(--z-text-muted);
+}
+
+.device-online-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--z-text-primary);
+  flex-shrink: 0;
+}
+
+.logout-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.78rem 1rem;
+  border: 1px solid var(--z-border-soft);
+  border-radius: var(--z-radius-md);
+  background-color: var(--z-bg-muted);
+  color: var(--z-text-primary);
+  font-family: var(--z-font-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--z-transition), border-color var(--z-transition);
+}
+
+.logout-btn:hover {
+  background-color: #e6e2da;
+  border-color: #d6cfc3;
+}
+
+.logout-btn svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.logout-footnote {
+  margin: 0.75rem 0 0;
+  font-size: 0.68rem;
+  line-height: 1.45;
+  color: var(--z-text-muted);
+  text-align: center;
+}
+
+/* Media queries Mobile-First */
+@media (min-width: 480px) {
+  .fav-mini-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.8rem;
+  }
+}
+
+@media (min-width: 560px) {
+  .profile-page {
+    padding: 2rem 1.5rem 4rem;
+  }
+
+  .profile-card {
+    padding: 1.6rem;
+  }
+
+  .identity-card {
+    flex-direction: row;
+    align-items: center;
+    gap: 1.35rem;
+  }
+
+  .info-row-two {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .profile-header {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 2rem;
+  }
+
+  .member-status-card {
+    flex-shrink: 0;
+  }
+}
+
+@media (min-width: 1024px) {
+  .profile-page {
+    padding: 2.5rem 2rem 4.5rem;
+  }
+
+  .profile-layout {
+    grid-template-columns: minmax(0, 1.38fr) minmax(340px, 0.92fr);
+    gap: 1.75rem;
+  }
+
+  .profile-card {
+    padding: 1.75rem;
+  }
+}
+</style>
