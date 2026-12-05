@@ -10,7 +10,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   const estaLogueado = computed(() => !!token.value)
   // TODO: confirmar cómo viene el rol en la respuesta del back
-  const esAdmin = computed(() => estaLogueado.value && usuario.value?.rol === 'admin')
+  const esAdmin = computed(() => estaLogueado.value && usuario.value?.role === 'admin')
 
   function guardarSesion(nuevoToken, datosUsuario) {
     token.value = nuevoToken

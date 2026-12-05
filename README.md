@@ -3090,3 +3090,6 @@ El frontend tiene su propio `.env.example` con `VITE_API_BASE_URL` y `VITE_STRIP
 | Pruebas automatizadas | `npm run test` | Las pruebas de las funcionalidades críticas pasan |
 
 Después del despliegue se repite la verificación en el entorno publicado: autenticación, catálogo, carrito, compra de prueba con Stripe y panel administrativo deben funcionar sin depender del entorno local.
+
+# Unidad 3
+
