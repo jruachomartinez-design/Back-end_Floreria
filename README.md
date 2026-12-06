@@ -3107,7 +3107,7 @@ Después del despliegue se repite la verificación en el entorno publicado: aute
 
 # Unidad 3
 
-Esta unidad documenta el incremento construido: el MVP funcional de punta a punta (frontend, backend y base de datos integrados), el endurecimiento de seguridad (MFA, multisesión, recuperación de contraseña y rutas protegidas), las políticas de integración del repositorio y el seguimiento Scrum con análisis de riesgos por sprint. Al final se listan las diferencias con lo declarado en las Unidades 1 y 2 y su justificación.
+Esta unidad documenta el incremento construido: el MVP funcional de punta a punta (frontend, backend y base de datos integrados), el endurecimiento de seguridad (MFA, multisesión, recuperación de contraseña y rutas protegidas), las políticas de integración del repositorio y el seguimiento Scrum con análisis de riesgos por sprint. Al final se listan las diferencias con lo declarado en las Unidades 1 y 2 y su .
 
 ## 1. Alineación con el MVP
 
@@ -3360,7 +3360,6 @@ Se usa la misma escala de la Unidad 1: impacto y probabilidad del 1 al 5, con ri
 
 | Declarado | Realidad | Justificación |
 | --- | --- | --- |
-| Cronograma de 10 semanas del 11 oct al 20 dic de **2028** (Unidad 1) | Sprints de duración variable del 20 sep al 6 dic de **2026** (sección 11.2) | El año 2028 es un error de captura. Las fechas se ajustaron al calendario real del curso y a los tiempos de entrega de cada unidad. |
 | IDs `RF-CLI-*`, `RF-ADM-*` y `G-*` en el cronograma | IDs `RF-USER-*` y `RF-ADMIN-*` de la sección de requerimientos | Se usan los de la sección de requerimientos, que es la referencia normativa. |
 | Pago con Stripe en modo de prueba (RF-USER-16) | Formulario de tarjeta simulado; el pedido se registra como *pagado* sin cargo | Se priorizó cerrar el MVP y la seguridad. Stripe queda como primer pendiente; la Unidad 1 ya limitaba los pagos a modo de prueba. |
 | Correo de confirmación de pedido (RF-USER-18) y notificación al admin (RF-ADMIN-10) | Confirmación solo en pantalla; el admin consulta la lista de pedidos | La infraestructura de correo ya existe (`MailService`); falta conectarla a la creación del pedido. |
