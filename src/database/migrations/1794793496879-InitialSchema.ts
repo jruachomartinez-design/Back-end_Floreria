@@ -244,9 +244,9 @@ export class InitialSchema1794793496879 implements MigrationInterface {
       ON public.users USING btree (role_id)
     `);
 
-    // 11. TYPEORM METADATA
+    // 11. TYPEORM METADATA (TypeORM ya la crea en una base vacía si hay columnas generadas)
     await queryRunner.query(`
-      CREATE TABLE public.typeorm_metadata (
+      CREATE TABLE IF NOT EXISTS public.typeorm_metadata (
         "type" VARCHAR(255) NOT NULL,
         "database" VARCHAR(255),
         "schema" VARCHAR(255),
