@@ -5,6 +5,7 @@
   "author": "",
   "private": true,
   "license": "UNLICENSED",
+  "packageManager": "pnpm@10.33.0",
   "scripts": {
     "typeorm": "typeorm-ts-node-commonjs",
     "seed:admin": "ts-node -r tsconfig-paths/register src/database/seed-admin.ts",
