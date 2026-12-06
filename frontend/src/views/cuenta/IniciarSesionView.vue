@@ -21,6 +21,15 @@ const codigoMfa = ref('')
 
 function entrar(res) {
   auth.guardarSesion(res.access_token, res.user, res.refresh_token)
+  // El admin administra la tienda, no compra: se le lleva a su panel.
+  if (res.user?.role === 'admin') {
+    const aPanel =
+      typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/admin')
+        ? route.query.redirect
+        : { name: 'admin-panel' }
+    router.push(aPanel)
+    return
+  }
   const destino =
     typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
       ? route.query.redirect
