@@ -3,13 +3,35 @@
 // Paso 3: confirmación con el folio del pedido (RF-USER-18)
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { obtenerPedidoPorId } from '@/services/pedidosService'
+import { obtenerPedidoPorId, enviarConfirmacionPedido } from '@/services/pedidosService'
 
 const route = useRoute()
 
 const estados = { reserved: 'Apartado', paid: 'Pagado', fulfilled: 'Entregado' }
 const pedido = ref(null)
 const cargando = ref(false)
+
+// Correo de confirmación (RF-USER-18): el checkout lo envía al terminar.
+const correoEnviado = ref(typeof route.query.correo === 'string' ? route.query.correo : '')
+const errorCorreo = ref(
+  route.query.correo_error ? 'No pudimos enviarte el correo de confirmación.' : '',
+)
+const reenviando = ref(false)
+
+async function reenviarCorreo() {
+  errorCorreo.value = ''
+  reenviando.value = true
+  try {
+    correoEnviado.value = (await enviarConfirmacionPedido(Number(route.params.folio))).email
+  } catch (err) {
+    errorCorreo.value =
+      err.status === 429
+        ? 'Ya reenviamos el correo varias veces. Espera un minuto.'
+        : 'No pudimos enviarte el correo de confirmación.'
+  } finally {
+    reenviando.value = false
+  }
+}
 
 function formatearFecha(fecha) {
   if (!fecha) return ''
@@ -56,6 +78,23 @@ onMounted(async () => {
       </p>
     </div>
 
+    <p v-if="correoEnviado" class="aviso" role="status">
+      Te enviamos la confirmación con tu folio a <strong>{{ correoEnviado }}</strong
+      >.
+    </p>
+    <p v-if="errorCorreo" class="mensaje-error" role="alert">{{ errorCorreo }}</p>
+    <p>
+      <button type="button" class="enlace-boton" :disabled="reenviando" @click="reenviarCorreo">
+        {{
+          reenviando
+            ? 'Enviando…'
+            : correoEnviado
+              ? '¿No te llegó? Reenviar correo'
+              : 'Enviar correo de confirmación'
+        }}
+      </button>
+    </p>
+
     <p>Te avisaremos cuando tu arreglo vaya en camino.</p>
 
     <div class="fila">
@@ -66,6 +105,17 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.enlace-boton {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--color-heading);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .resumen-cargando {
   font-size: 0.9rem;
   opacity: 0.75;

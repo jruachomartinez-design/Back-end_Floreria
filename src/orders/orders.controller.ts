@@ -11,7 +11,9 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { OrdersService } from './orders.service';
+import { OrderConfirmationService } from './order-confirmation.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -24,7 +26,10 @@ import { CurrentUser } from '../auth/current-user.decorator';
 @Controller('orders')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class OrdersController {
-  constructor(private readonly ordersService: OrdersService) {}
+  constructor(
+    private readonly ordersService: OrdersService,
+    private readonly confirmation: OrderConfirmationService,
+  ) {}
 
   @Post()
   create(
@@ -37,6 +42,20 @@ export class OrdersController {
   @Get()
   findAll(@CurrentUser() user: AuthUser) {
     return this.ordersService.findAllFor(user);
+  }
+
+  /**
+   * Envía (o reenvía) el correo de confirmación con folio y resumen (RF-USER-18).
+   * Solo el dueño del pedido o un admin; el correo siempre va al dueño.
+   */
+  @Post(':id/confirmation')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  async sendConfirmation(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.confirmation.send(await this.ordersService.findOne(id, user));
   }
 
   @Get(':id')

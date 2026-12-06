@@ -3,6 +3,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
+import { OrderConfirmationService } from './order-confirmation.service';
 
 describe('OrdersController', () => {
   let controller: OrdersController;
@@ -10,7 +11,10 @@ describe('OrdersController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [OrdersController],
-      providers: [{ provide: OrdersService, useValue: {} }],
+      providers: [
+        { provide: OrdersService, useValue: {} },
+        { provide: OrderConfirmationService, useValue: {} },
+      ],
     })
       .overrideGuard(JwtAuthGuard)
       .useValue({ canActivate: () => true })

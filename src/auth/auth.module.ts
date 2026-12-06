@@ -44,6 +44,6 @@ import { PasswordRecoveryService } from './password-recovery.service';
     JwtAuthGuard,
     RolesGuard,
   ],
-  exports: [JwtAuthGuard, RolesGuard, SessionsService, JwtModule],
+  exports: [JwtAuthGuard, RolesGuard, SessionsService, JwtModule, MailService],
 })
 export class AuthModule {}

@@ -72,3 +72,8 @@ export function totalPedido(pedido) {
     0,
   )
 }
+
+// Envía (o reenvía) el correo de confirmación con folio y resumen al dueño del pedido (RF-USER-18).
+export function enviarConfirmacionPedido(id) {
+  return api(`/orders/${id}/confirmation`, { method: 'POST' })
+}
