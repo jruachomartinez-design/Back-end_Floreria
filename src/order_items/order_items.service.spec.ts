@@ -11,8 +11,8 @@ import {
   MockRepository,
 } from '../testing/mock-repository';
 
-const customer = { sub: 7, role: 'customer' };
-const admin = { sub: 1, role: 'admin' };
+const customer = { sub: 7, role: 'customer', sid: 1 };
+const admin = { sub: 1, role: 'admin', sid: 2 };
 
 describe('OrderItemsService', () => {
   let service: OrderItemsService;

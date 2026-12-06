@@ -4,6 +4,8 @@ import { createParamDecorator, ExecutionContext } from '@nestjs/common';
 export interface AuthUser {
   sub: number;
   role: string;
+  /** Id de la sesión (dispositivo) en user_sessions. */
+  sid: number;
 }
 
 /** Inyecta el usuario autenticado (requiere JwtAuthGuard en la ruta). */

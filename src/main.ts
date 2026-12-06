@@ -1,6 +1,7 @@
 import { NestFactory, Reflector } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ClassSerializerInterceptor, ValidationPipe } from '@nestjs/common';
+import helmet from 'helmet';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -10,6 +11,9 @@ async function bootstrap() {
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
+
+  // Cabeceras de seguridad HTTP (X-Content-Type-Options, HSTS, X-Frame-Options, etc.).
+  app.use(helmet());
 
   app
     .useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }))

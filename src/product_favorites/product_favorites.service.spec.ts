@@ -10,7 +10,7 @@ import {
   MockRepository,
 } from '../testing/mock-repository';
 
-const customer = { sub: 7, role: 'customer' };
+const customer = { sub: 7, role: 'customer', sid: 1 };
 
 describe('ProductFavoritesService', () => {
   let service: ProductFavoritesService;

@@ -50,6 +50,7 @@ export class User {
   @Column({ type: 'varchar', length: 255 })
   password_hash!: string;
 
+  /** Obsoleto: las sesiones viven en user_sessions. Se conserva por compatibilidad. */
   @Exclude()
   @Column({
     name: 'refresh_token_hash',
@@ -58,6 +59,53 @@ export class User {
     nullable: true,
   })
   refresh_token_hash!: string | null;
+
+  // ---------- Seguridad (Unidad 3) ----------
+
+  /** MFA con TOTP (Google Authenticator, Authy, etc.). */
+  @Column({ name: 'mfa_enabled', type: 'boolean', default: false })
+  mfa_enabled!: boolean;
+
+  /** Secreto TOTP cifrado con AES-256-GCM (ver MfaService). */
+  @Exclude()
+  @Column({ name: 'mfa_secret', type: 'varchar', length: 255, nullable: true })
+  mfa_secret!: string | null;
+
+  @Column({
+    name: 'security_question',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  security_question!: string | null;
+
+  /** Respuesta a la pregunta secreta, normalizada y hasheada con bcrypt. */
+  @Exclude()
+  @Column({
+    name: 'security_answer_hash',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  security_answer_hash!: string | null;
+
+  /** SHA-256 del token enviado por correo para restablecer la contraseña. */
+  @Exclude()
+  @Column({
+    name: 'password_reset_token_hash',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
+  password_reset_token_hash!: string | null;
+
+  @Exclude()
+  @Column({
+    name: 'password_reset_expires_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  password_reset_expires_at!: Date | null;
 
   @ManyToOne(() => Role, (role) => role.users, {
     nullable: false,
