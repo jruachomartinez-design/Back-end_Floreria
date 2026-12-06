@@ -7,10 +7,12 @@ import { obtenerFavoritosDeUsuario } from '@/services/favoritosService'
 import { obtenerPedidosDeUsuario } from '@/services/pedidosService'
 import DireccionesCliente from '@/components/DireccionesCliente.vue'
 import SeguridadCuenta from '@/components/SeguridadCuenta.vue'
+import { describirDispositivo, formatoFechaSesion } from '@/utils/sesiones'
 import {
   obtenerSesiones,
   cerrarSesionRemota,
   cerrarOtrasSesiones,
+  actualizarMiPerfil,
 } from '@/services/authService'
 
 import flowerShopLogo from '@/assets/imagenes/flower-shop-logo.png'
@@ -19,24 +21,43 @@ import imagenRespaldo from '@/assets/imagenes/imagenes-CatalogoVista/bouquet-ros
 const auth = useAuthStore()
 const router = useRouter()
 
-const nombreCompleto = computed(() => {
-  const texto = [
-    auth.usuario?.first_name,
-    auth.usuario?.last_name,
-    auth.usuario?.second_last_name,
-  ]
-    .filter(Boolean)
-    .join(' ')
-  return texto || 'Cliente Zantedeschia'
-})
-
 const nombreCorto = computed(() => {
   const texto = [auth.usuario?.first_name, auth.usuario?.last_name].filter(Boolean).join(' ')
   return texto || 'Cliente'
 })
 
-const telefono = computed(() => auth.usuario?.phone || 'Sin teléfono registrado')
 const correo = computed(() => auth.usuario?.email || '')
+
+// Formulario de datos personales (RF-USER-12): se edita aquí y se confirma
+// con la contraseña actual en la tarjeta de seguridad.
+const perfil = reactive({
+  first_name: '',
+  last_name: '',
+  second_last_name: '',
+  phone: '',
+  email: '',
+})
+function cargarPerfilEnFormulario() {
+  const u = auth.usuario || {}
+  perfil.first_name = u.first_name || ''
+  perfil.last_name = u.last_name || ''
+  perfil.second_last_name = u.second_last_name || ''
+  perfil.phone = u.phone || ''
+  perfil.email = u.email || ''
+}
+cargarPerfilEnFormulario()
+
+// Solo se envían los campos que realmente cambiaron.
+const cambiosPerfil = computed(() => {
+  const u = auth.usuario || {}
+  const cambios = {}
+  for (const campo of Object.keys(perfil)) {
+    const nuevo = perfil[campo].trim()
+    if (nuevo !== (u[campo] || '')) cambios[campo] = nuevo
+  }
+  return cambios
+})
+const guardando = ref(false)
 const miembroNo = computed(() => (auth.userId ? `ZAN-${auth.userId}` : '—'))
 const nivelCliente = computed(() => (auth.esAdmin ? 'Administrador' : 'Cliente Zantedeschia'))
 
@@ -66,34 +87,6 @@ const cargandoDatos = ref(false)
 // ---------- Multisesión: dispositivos con sesión abierta ----------
 const sesiones = ref([])
 const errorSesiones = ref('')
-
-function describirDispositivo(userAgent = '') {
-  const ua = userAgent || ''
-  const navegador = /Edg\//.test(ua)
-    ? 'Edge'
-    : /Chrome\//.test(ua)
-      ? 'Chrome'
-      : /Firefox\//.test(ua)
-        ? 'Firefox'
-        : /Safari\//.test(ua)
-          ? 'Safari'
-          : 'Navegador'
-  const sistema = /iPhone|iPad/.test(ua)
-    ? 'iPhone/iPad'
-    : /Android/.test(ua)
-      ? 'Android'
-      : /Mac OS X/.test(ua)
-        ? 'Mac'
-        : /Windows/.test(ua)
-          ? 'Windows'
-          : /Linux/.test(ua)
-            ? 'Linux'
-            : 'otro dispositivo'
-  return `${navegador} en ${sistema}`
-}
-
-const formatoFechaSesion = (fecha) =>
-  new Date(fecha).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
 
 async function cargarSesiones() {
   errorSesiones.value = ''
@@ -140,7 +133,7 @@ const totalFavoritosLabel = computed(() =>
 const criteriosSeguridad = computed(() => [
   {
     id: 'length',
-    text: 'Mínimo 8 caracteres alfanuméricos',
+    text: 'Mínimo 8 caracteres',
     ok: seguridad.nueva.length >= 8,
   },
   {
@@ -150,7 +143,7 @@ const criteriosSeguridad = computed(() => [
   },
   {
     id: 'distinct',
-    text: 'Diferente a tus últimas 3 claves de acceso',
+    text: 'Diferente a tu contraseña actual',
     ok: seguridad.nueva.length > 0 && seguridad.nueva !== seguridad.actual,
   },
 ])
@@ -203,10 +196,71 @@ function onAvatarChange(event) {
   avatarPreview.value = url
 }
 
-function guardarCambios() {
-  feedbackTipo.value = 'error'
-  feedbackMensaje.value =
-    'La edición de perfil y cambio de contraseña para clientes aún no está habilitada en el backend.'
+async function guardarCambios() {
+  feedbackMensaje.value = ''
+  const cambios = { ...cambiosPerfil.value }
+  const cambiaContrasena = seguridad.nueva.length > 0
+
+  if (!Object.keys(cambios).length && !cambiaContrasena) {
+    feedbackTipo.value = 'error'
+    feedbackMensaje.value = 'No hay cambios que guardar.'
+    return
+  }
+  if (!cambios.first_name && 'first_name' in cambios) {
+    feedbackTipo.value = 'error'
+    feedbackMensaje.value = 'El nombre no puede quedar vacío.'
+    return
+  }
+  if (!cambios.last_name && 'last_name' in cambios) {
+    feedbackTipo.value = 'error'
+    feedbackMensaje.value = 'El apellido paterno no puede quedar vacío.'
+    return
+  }
+  if (!seguridad.actual) {
+    feedbackTipo.value = 'error'
+    feedbackMensaje.value = 'Escribe tu contraseña actual para confirmar los cambios.'
+    return
+  }
+  if (cambiaContrasena) {
+    if (!criteriosSeguridad.value.every((c) => c.ok)) {
+      feedbackTipo.value = 'error'
+      feedbackMensaje.value = 'La nueva contraseña no cumple los criterios de seguridad.'
+      return
+    }
+    if (seguridad.nueva !== seguridad.confirmar) {
+      feedbackTipo.value = 'error'
+      feedbackMensaje.value = 'La confirmación no coincide con la nueva contraseña.'
+      return
+    }
+  }
+
+  guardando.value = true
+  try {
+    const res = await actualizarMiPerfil({
+      current_password: seguridad.actual,
+      ...cambios,
+      ...(cambiaContrasena ? { new_password: seguridad.nueva } : {}),
+    })
+    auth.actualizarUsuario(res.user)
+    cargarPerfilEnFormulario()
+    Object.assign(seguridad, { actual: '', nueva: '', confirmar: '' })
+    feedbackTipo.value = 'ok'
+    feedbackMensaje.value = res.password_changed
+      ? `Cambios guardados. Tu contraseña se actualizó${
+          res.sessions_closed ? ` y se cerró la sesión en ${res.sessions_closed} dispositivo(s)` : ''
+        }.`
+      : 'Cambios guardados.'
+    if (res.password_changed) cargarSesiones()
+  } catch (err) {
+    feedbackTipo.value = 'error'
+    if (err.status === 401) feedbackMensaje.value = 'La contraseña actual no es correcta.'
+    else if (err.status === 409) feedbackMensaje.value = 'Ese correo ya está registrado en otra cuenta.'
+    else if (err.status === 429)
+      feedbackMensaje.value = 'Demasiados intentos. Espera un minuto e inténtalo de nuevo.'
+    else feedbackMensaje.value = err.message || 'No se pudieron guardar los cambios.'
+  } finally {
+    guardando.value = false
+  }
 }
 
 async function salir() {
@@ -355,14 +409,16 @@ onBeforeUnmount(() => {
             <div class="info-form-grid">
               <div class="info-row-two">
                 <div class="soft-field-group">
-                  <label for="profile-fullname" class="field-kicker">NOMBRE COMPLETO</label>
+                  <label for="profile-first-name" class="field-kicker">NOMBRE(S)</label>
                   <div class="soft-input-box">
                     <input
-                      id="profile-fullname"
-                      :value="nombreCompleto"
-                      type="text"
+                      id="profile-first-name"
+                      v-model="perfil.first_name"
                       class="soft-input"
-                      readonly
+                      :disabled="!auth.estaLogueado"
+                      type="text"
+                      autocomplete="given-name"
+                      maxlength="50"
                     />
                     <span class="soft-input-icon" aria-hidden="true">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -375,16 +431,66 @@ onBeforeUnmount(() => {
                     </span>
                   </div>
                 </div>
+                <div class="soft-field-group">
+                  <label for="profile-last-name" class="field-kicker">APELLIDO PATERNO</label>
+                  <div class="soft-input-box">
+                    <input
+                      id="profile-last-name"
+                      v-model="perfil.last_name"
+                      class="soft-input"
+                      :disabled="!auth.estaLogueado"
+                      type="text"
+                      autocomplete="family-name"
+                      maxlength="50"
+                    />
+                    <span class="soft-input-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          d="M15.5 5.5 18.5 8.5 8 19H5v-3L15.5 5.5Z"
+                        />
+                      </svg>
+                    </span>
+                  </div>
+                </div>
+              </div>
 
+              <div class="info-row-two">
+                <div class="soft-field-group">
+                  <label for="profile-second-last-name" class="field-kicker">APELLIDO MATERNO <span class="optional-tag">(opcional)</span></label>
+                  <div class="soft-input-box">
+                    <input
+                      id="profile-second-last-name"
+                      v-model="perfil.second_last_name"
+                      class="soft-input"
+                      :disabled="!auth.estaLogueado"
+                      type="text"
+                      maxlength="50"
+                    />
+                    <span class="soft-input-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          d="M15.5 5.5 18.5 8.5 8 19H5v-3L15.5 5.5Z"
+                        />
+                      </svg>
+                    </span>
+                  </div>
+                </div>
                 <div class="soft-field-group">
                   <label for="profile-phone" class="field-kicker">TELÉFONO MÓVIL (WHATSAPP)</label>
                   <div class="soft-input-box">
                     <input
                       id="profile-phone"
-                      :value="telefono"
-                      type="tel"
+                      v-model="perfil.phone"
                       class="soft-input"
-                      readonly
+                      :disabled="!auth.estaLogueado"
+                      type="tel"
+                      autocomplete="tel"
+                      maxlength="15"
+                      placeholder="Sin teléfono registrado"
                     />
                     <span class="soft-input-icon" aria-hidden="true">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -396,36 +502,34 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
-              <div class="soft-field-group">
-                <div class="email-label-row">
+                <div class="soft-field-group">
                   <label for="profile-email" class="field-kicker">CORREO ELECTRÓNICO PRINCIPAL</label>
-                  <span class="verified-tag">
-                    <span class="verified-dot" aria-hidden="true"></span>
-                    <span>Sesión activa</span>
-                  </span>
+                  <div class="soft-input-box">
+                    <input
+                      id="profile-email"
+                      v-model="perfil.email"
+                      class="soft-input"
+                      :disabled="!auth.estaLogueado"
+                      type="email"
+                      autocomplete="email"
+                      maxlength="100"
+                    />
+                    <span class="soft-input-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                        <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 7 7.5 5.5L19.5 7" />
+                      </svg>
+                    </span>
+                  </div>
                 </div>
 
-                <div class="soft-input-box">
-                  <input
-                    id="profile-email"
-                    :value="correo"
-                    type="email"
-                    class="soft-input"
-                    readonly
-                  />
-                  <span class="soft-input-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-                      <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
-                      <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 7 7.5 5.5L19.5 7" />
-                    </svg>
-                  </span>
-                </div>
-
-                <p class="field-footnote">
-                  Estos datos provienen de tu sesión. Para modificarlos, el backend necesita
-                  habilitar la actualización de perfil para clientes.
-                </p>
-              </div>
+              <p class="field-footnote">
+                Edita los campos que quieras y confirma con tu
+                <strong>contraseña actual</strong> en la tarjeta «Seguridad &amp; Acceso».
+                <template v-if="Object.keys(cambiosPerfil).length">
+                  Tienes cambios sin guardar.
+                </template>
+              </p>
             </div>
           </section>
 
@@ -630,7 +734,11 @@ onBeforeUnmount(() => {
                 {{ feedbackMensaje }}
               </p>
 
-              <button type="submit" class="save-profile-btn">
+              <button
+                type="submit"
+                class="save-profile-btn"
+                :disabled="guardando || !auth.estaLogueado"
+              >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                   <path
                     stroke-linecap="round"
@@ -639,7 +747,7 @@ onBeforeUnmount(() => {
                   />
                   <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 4.5v5h6v-5M8.5 20v-6h7v6" />
                 </svg>
-                <span>Guardar Cambios del Perfil</span>
+                <span>{{ guardando ? 'Guardando…' : 'Guardar Cambios del Perfil' }}</span>
               </button>
             </form>
           </section>

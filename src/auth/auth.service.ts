@@ -11,6 +11,7 @@ import { CreateUserDto } from '../users/dto/create-user.dto';
 import { UsersService } from '../users/users.service';
 import { User } from '../users/entities/user.entity';
 import { LoginDto } from './dto/login.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 import { SessionMetadata, SessionsService } from './sessions.service';
 import { MfaService } from './mfa.service';
 
@@ -165,6 +166,53 @@ export class AuthService {
     const user = await this.usersService.findByIdWithRole(userId);
     if (!user) throw new UnauthorizedException();
     return { ...this.publicUser(user, user.role.name) };
+  }
+
+  /**
+   * Edita los datos personales y, opcionalmente, la contraseña (RF-USER-12 y 14).
+   * Exige la contraseña actual. Si cambia la contraseña, se cierran las demás
+   * sesiones y se conserva la del dispositivo desde el que se hizo el cambio.
+   */
+  async updateProfile(
+    userId: number,
+    currentSessionId: number,
+    dto: UpdateProfileDto,
+  ) {
+    const user = await this.usersService.findByIdWithRole(userId);
+    if (!user) throw new UnauthorizedException();
+    if (!(await compare(dto.current_password, user.password_hash))) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+
+    const { current_password, new_password, ...datos } = dto;
+    if (new_password !== undefined && new_password === current_password) {
+      throw new BadRequestException(
+        'The new password must be different from the current one',
+      );
+    }
+    if (
+      new_password === undefined &&
+      !Object.values(datos).some((v) => v !== undefined)
+    ) {
+      throw new BadRequestException('Nothing to update');
+    }
+
+    await this.usersService.update(userId, {
+      ...datos,
+      ...(new_password !== undefined ? { password: new_password } : {}),
+    });
+
+    const sessionsClosed =
+      new_password !== undefined
+        ? await this.sessionsService.revokeAll(userId, currentSessionId)
+        : 0;
+
+    const updated = await this.usersService.findByIdWithRole(userId);
+    return {
+      user: this.publicUser(updated!, updated!.role.name),
+      password_changed: new_password !== undefined,
+      sessions_closed: sessionsClosed,
+    };
   }
 
   async startMfaSetup(userId: number) {

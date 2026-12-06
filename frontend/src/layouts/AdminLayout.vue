@@ -24,6 +24,7 @@ async function salir() {
       <RouterLink to="/admin/categorias">Categorías</RouterLink>
       <RouterLink to="/admin/pedidos">Pedidos</RouterLink>
       <RouterLink to="/admin/clientes">Clientes</RouterLink>
+      <RouterLink to="/admin/cuenta">Mi cuenta</RouterLink>
       <button type="button" @click="salir">Cerrar sesión</button>
     </aside>
 

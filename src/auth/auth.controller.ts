@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   ParseIntPipe,
   Post,
   Put,
@@ -19,6 +20,7 @@ import { CreateUserDto } from '../users/dto/create-user.dto';
 import { AuthService } from './auth.service';
 import { PasswordRecoveryService } from './password-recovery.service';
 import { LoginDto } from './dto/login.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 import { MfaCodeDto, MfaLoginDto } from './dto/mfa.dto';
 import {
   ForgotPasswordDto,
@@ -99,6 +101,14 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   me(@CurrentUser() user: AuthUser) {
     return this.authService.me(user.sub);
+  }
+
+  /** Edita el perfil propio y, opcionalmente, la contraseña. Pide la contraseña actual. */
+  @Patch('me')
+  @UseGuards(JwtAuthGuard)
+  @Throttle(STRICT)
+  updateMe(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfileDto) {
+    return this.authService.updateProfile(user.sub, user.sid, dto);
   }
 
   // ---------- Sesiones ----------
