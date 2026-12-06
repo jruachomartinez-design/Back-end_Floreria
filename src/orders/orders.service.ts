@@ -13,8 +13,9 @@ import { UpdateOrderDto } from './dto/update-order.dto';
 import { AuthUser, isAdmin } from '../auth/current-user.decorator';
 
 const VALID_ORDER_STATUSES = ['reserved', 'paid', 'fulfilled'] as const;
-// Un cliente no puede marcar su propio pedido como entregado.
-const CUSTOMER_ORDER_STATUSES = ['reserved', 'paid'] as const;
+// Un cliente solo crea pedidos «apartados»: pasan a «pagado» únicamente cuando
+// el servidor confirma el cobro con Stripe (POST /payments/confirm).
+const CUSTOMER_ORDER_STATUSES = ['reserved'] as const;
 
 @Injectable()
 export class OrdersService {

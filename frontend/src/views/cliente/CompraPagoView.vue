@@ -1,6 +1,7 @@
 <script setup>
-import { computed, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { loadStripe } from '@stripe/stripe-js'
 import { useAuthStore } from '@/stores/auth'
 import { useCarritoStore } from '@/stores/carrito'
 import {
@@ -13,17 +14,20 @@ import {
   crearArticuloPedido,
   enviarConfirmacionPedido,
 } from '@/services/pedidosService'
+import { crearIntentoPago, confirmarPago } from '@/services/pagosService'
 
 import bouquetRosasRedNaomi from '@/assets/imagenes/imagenes-CatalogoVista/bouquet-rosas-red-naomi.jpg'
 
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
 const carrito = useCarritoStore()
 
 const METODOS_PAGO = [
   { id: 'tarjeta', label: 'Tarjeta\nBancaria' },
-  { id: 'mercadopago', label: 'Mercado Pago\n/ PP' },
-  { id: 'oxxo', label: 'Efectivo OXXO' },
+  // Aún sin integrar: se muestran como «próximamente» para respetar el prototipo.
+  { id: 'mercadopago', label: 'Mercado Pago\n/ PP', proximamente: true },
+  { id: 'oxxo', label: 'Efectivo OXXO', proximamente: true },
   { id: 'caja', label: 'Pagar en caja' },
 ]
 
@@ -36,7 +40,6 @@ const BENEFICIOS_ATELIER = [
 ]
 
 const metodoSeleccionado = ref('tarjeta')
-const mostrarCvv = ref(false)
 const promoAbierta = ref(false)
 const codigoPromo = ref('')
 const mensajePromo = ref('')
@@ -45,14 +48,6 @@ const errorPago = ref('')
 
 const costoTarjeta = ref(0)
 const descuento = ref(0)
-
-const formTarjeta = reactive({
-  numero: '',
-  titular: '',
-  vencimiento: '',
-  cvv: '',
-  guardarTarjeta: true,
-})
 
 const datosEntrega = computed(() => carrito.datosEntrega)
 
@@ -102,20 +97,6 @@ function formatPrice(valor) {
   return `$${priceFormatter.format(Number(valor) || 0)}`
 }
 
-function formatearNumeroTarjeta(event) {
-  const digits = event.target.value.replace(/\D/g, '').slice(0, 16)
-  const formatted = digits.replace(/(\d{4})(?=\d)/g, '$1 ')
-  formTarjeta.numero = formatted
-  event.target.value = formatted
-}
-
-function formatearVencimiento(event) {
-  const digits = event.target.value.replace(/\D/g, '').slice(0, 4)
-  const formatted = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits
-  formTarjeta.vencimiento = formatted
-  event.target.value = formatted
-}
-
 function aplicarCodigoPromo() {
   const codigo = codigoPromo.value.trim().toUpperCase()
   if (!codigo) {
@@ -156,6 +137,139 @@ async function asegurarCustomerAddressId(userId, entrega) {
   return Number(vinculo.id)
 }
 
+// ---------- Stripe (RF-USER-16) ----------
+// El formulario de tarjeta lo dibuja Stripe (Payment Element): los datos de la
+// tarjeta van directo a Stripe y nunca pasan por nuestro servidor.
+const STRIPE_PK = import.meta.env.VITE_STRIPE_PUBLIC_KEY
+const contenedorTarjeta = ref(null)
+const stripeListo = ref(false)
+const errorStripe = ref('')
+let stripe = null
+let elements = null
+let elementoPago = null
+
+// Si el cobro falla después de registrar el pedido, el reintento reutiliza ese pedido.
+const pedidoPendienteId = ref(null)
+
+const montoCentavos = computed(() => Math.round(totalFinal.value * 100))
+const tipoEntrega = computed(() =>
+  datosEntrega.value?.modalidad === 'domicilio' ? 'domicilio' : 'recoger',
+)
+
+async function montarStripe() {
+  if (elementoPago) {
+    if (contenedorTarjeta.value) elementoPago.mount(contenedorTarjeta.value)
+    return
+  }
+  if (!contenedorTarjeta.value || montoCentavos.value <= 0) return
+  if (!STRIPE_PK) {
+    errorStripe.value =
+      'El pago con tarjeta no está configurado (falta VITE_STRIPE_PUBLIC_KEY en frontend/.env).'
+    return
+  }
+  try {
+    stripe = await loadStripe(STRIPE_PK, { locale: 'es-419' })
+    elements = stripe.elements({
+      mode: 'payment',
+      amount: montoCentavos.value,
+      currency: 'mxn',
+      appearance: {
+        theme: 'stripe',
+        variables: {
+          colorPrimary: '#2f4f3e',
+          colorText: '#1a241e',
+          borderRadius: '10px',
+          fontFamily: 'inherit',
+        },
+      },
+    })
+    elementoPago = elements.create('payment', { layout: 'tabs' })
+    elementoPago.on('ready', () => {
+      stripeListo.value = true
+    })
+    elementoPago.mount(contenedorTarjeta.value)
+  } catch {
+    errorStripe.value = 'No se pudo cargar el formulario de pago de Stripe. Revisa tu conexión.'
+  }
+}
+
+watch(metodoSeleccionado, async (metodo) => {
+  if (metodo === 'tarjeta') {
+    await nextTick()
+    montarStripe()
+  } else if (elementoPago) {
+    elementoPago.unmount()
+  }
+})
+watch(montoCentavos, (monto) => {
+  if (elements && monto > 0) elements.update({ amount: monto })
+})
+
+onMounted(async () => {
+  // Regreso de una verificación 3D Secure que requirió redirección.
+  if (typeof route.query.payment_intent === 'string') {
+    procesando.value = true
+    try {
+      const res = await confirmarPago(route.query.payment_intent)
+      await finalizarCompra(res.order_id)
+    } catch (err) {
+      errorPago.value = err.message || 'No pudimos confirmar tu pago.'
+      router.replace({ name: 'compra-pago' })
+    } finally {
+      procesando.value = false
+    }
+    return
+  }
+  await nextTick()
+  montarStripe()
+})
+
+onBeforeUnmount(() => {
+  elementoPago?.destroy()
+})
+
+async function registrarPedido() {
+  const entrega = datosEntrega.value
+  const customerAddressId = await asegurarCustomerAddressId(auth.userId, entrega)
+
+  // Siempre nace «apartado»: solo el backend lo marca como pagado tras verificar con Stripe.
+  const orden = await crearPedido({
+    userId: Number(auth.userId),
+    customerAddressId,
+    order_date: new Date(`${entrega.fechaEntrega}T12:00:00.000Z`).toISOString(),
+    status: 'reserved',
+    delivery_street: entrega.delivery_street,
+    delivery_number: entrega.delivery_number,
+    delivery_neighborhood: entrega.delivery_neighborhood,
+    delivery_city: entrega.delivery_city,
+  })
+
+  for (const item of carrito.productos) {
+    await crearArticuloPedido({
+      orderId: orden.id,
+      productId: item.id,
+      quantity: item.cantidad,
+    })
+  }
+  return orden.id
+}
+
+async function finalizarCompra(ordenId) {
+  // El pedido ya quedó registrado: si el correo falla, no se bloquea la compra
+  // y en la confirmación se ofrece reenviarlo.
+  const correo = await enviarConfirmacionPedido(ordenId)
+    .then((res) => res.email)
+    .catch(() => '')
+
+  carrito.vaciar()
+  carrito.limpiarDatosEntrega()
+  router.push({
+    name: 'compra-confirmacion',
+    params: { folio: String(ordenId) },
+    query: correo ? { correo } : { correo_error: '1' },
+  })
+}
+
 async function pagar() {
   errorPago.value = ''
 
@@ -163,81 +277,49 @@ async function pagar() {
     router.push({ name: 'iniciar-sesion', query: { redirect: '/compra/pago' } })
     return
   }
-
   if (carrito.productos.length === 0) {
     errorPago.value = 'Tu carrito está vacío. Agrega al menos un arreglo antes de confirmar.'
     return
   }
-
   if (!datosEntrega.value) {
     errorPago.value = 'Primero completa los detalles de entrega.'
     return
   }
 
-  if (metodoSeleccionado.value === 'tarjeta') {
-    const digitos = formTarjeta.numero.replace(/\D/g, '')
-    if (digitos.length < 16) {
-      errorPago.value = 'Ingresa los 16 dígitos de tu tarjeta bancaria.'
-      return
-    }
-    if (!formTarjeta.titular.trim()) {
-      errorPago.value = 'Ingresa el nombre del titular de la tarjeta.'
-      return
-    }
-    if (!/^\d{2}\/\d{2}$/.test(formTarjeta.vencimiento)) {
-      errorPago.value = 'Ingresa el vencimiento en formato MM/AA.'
-      return
-    }
-    if (!/^\d{3,4}$/.test(formTarjeta.cvv)) {
-      errorPago.value = 'Ingresa un código CVV válido de 3 o 4 dígitos.'
-      return
-    }
-  }
-
   procesando.value = true
   try {
-    const entrega = datosEntrega.value
-    const customerAddressId = await asegurarCustomerAddressId(auth.userId, entrega)
-    const status = ['tarjeta', 'mercadopago'].includes(metodoSeleccionado.value)
-      ? 'paid'
-      : 'reserved'
-
-    const orden = await crearPedido({
-      userId: Number(auth.userId),
-      customerAddressId,
-      order_date: new Date(`${entrega.fechaEntrega}T12:00:00.000Z`).toISOString(),
-      status,
-      delivery_street: entrega.delivery_street,
-      delivery_number: entrega.delivery_number,
-      delivery_neighborhood: entrega.delivery_neighborhood,
-      delivery_city: entrega.delivery_city,
-    })
-
-    for (const item of carrito.productos) {
-      await crearArticuloPedido({
-        orderId: orden.id,
-        productId: item.id,
-        quantity: item.cantidad,
-        unit_price: Number(item.price),
+    if (metodoSeleccionado.value === 'tarjeta') {
+      if (!stripe || !elements || !stripeListo.value) {
+        errorPago.value = 'El formulario de pago aún no está listo.'
+        return
+      }
+      // 1. Stripe valida los datos de la tarjeta antes de registrar nada.
+      const { error: errorFormulario } = await elements.submit()
+      if (errorFormulario) {
+        errorPago.value = errorFormulario.message
+        return
+      }
+      // 2. Se registra el pedido (una sola vez) y el backend calcula el monto a cobrar.
+      if (!pedidoPendienteId.value) pedidoPendienteId.value = await registrarPedido()
+      const { client_secret } = await crearIntentoPago(pedidoPendienteId.value, tipoEntrega.value)
+      // 3. Stripe cobra (y pide 3D Secure si el banco lo requiere).
+      const { error, paymentIntent } = await stripe.confirmPayment({
+        elements,
+        clientSecret: client_secret,
+        redirect: 'if_required',
+        confirmParams: { return_url: `${window.location.origin}/compra/pago` },
       })
+      if (error) {
+        errorPago.value = `${error.message} Tu pedido #${pedidoPendienteId.value} quedó apartado; puedes intentar de nuevo.`
+        return
+      }
+      // 4. El backend verifica el cobro con Stripe y marca el pedido como pagado.
+      await confirmarPago(paymentIntent.id)
+      await finalizarCompra(pedidoPendienteId.value)
+    } else {
+      // Pagar en caja: el pedido queda apartado hasta que se pague al recoger o entregar.
+      await finalizarCompra(await registrarPedido())
     }
-
-    // El pedido ya quedó registrado: si el correo falla, no se bloquea la compra
-    // y en la confirmación se ofrece reenviarlo.
-    let correo = ''
-    try {
-      correo = (await enviarConfirmacionPedido(orden.id)).email
-    } catch {
-      correo = ''
-    }
-
-    carrito.vaciar()
-    carrito.limpiarDatosEntrega()
-    router.push({
-      name: 'compra-confirmacion',
-      params: { folio: String(orden.id) },
-      query: correo ? { correo } : { correo_error: '1' },
-    })
   } catch (err) {
     errorPago.value =
       err.message ||
@@ -301,7 +383,9 @@ async function pagar() {
               role="tab"
               :aria-selected="metodoSeleccionado === metodo.id"
               class="method-tab"
-              :class="{ 'is-active': metodoSeleccionado === metodo.id }"
+              :class="{ 'is-active': metodoSeleccionado === metodo.id, 'is-soon': metodo.proximamente }"
+              :disabled="metodo.proximamente"
+              :title="metodo.proximamente ? 'Próximamente' : undefined"
               @click="metodoSeleccionado = metodo.id"
             >
               <!-- Tarjeta Bancaria -->
@@ -383,158 +467,25 @@ async function pagar() {
             </div>
 
             <form class="card-form" @submit.prevent="pagar">
-              <!-- Número de Tarjeta -->
-              <div class="field-group">
-                <div class="field-label-row">
-                  <label for="card-number" class="field-label">Número de Tarjeta</label>
-                  <span class="field-hint">Cifrado de punta a punta</span>
-                </div>
-
-                <div class="input-shell">
-                  <span class="input-icon-left" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-                      <rect x="3" y="5" width="18" height="14" rx="2" />
-                      <path stroke-linecap="round" d="M3 10h18" />
-                    </svg>
-                  </span>
-                  <input
-                    id="card-number"
-                    type="text"
-                    inputmode="numeric"
-                    autocomplete="cc-number"
-                    maxlength="19"
-                    :value="formTarjeta.numero"
-                    placeholder="4152 •••• •••• 8920"
-                    class="field-input"
-                    @input="formatearNumeroTarjeta"
-                  />
-                  <span class="input-icon-right" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-                      <rect x="5" y="11" width="14" height="9" rx="2" />
-                      <path stroke-linecap="round" d="M8 11V8a4 4 0 1 1 8 0v3" />
-                    </svg>
-                  </span>
-                </div>
-              </div>
-
-              <!-- Nombre Completo del Titular -->
-              <div class="field-group">
-                <div class="field-label-row">
-                  <label for="card-holder" class="field-label">Nombre Completo del Titular</label>
-                </div>
-
-                <div class="input-shell">
-                  <span class="input-icon-left" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-                      <circle cx="12" cy="8" r="3.5" />
-                      <path stroke-linecap="round" d="M5 19.5c0-3.5 3.1-5.5 7-5.5s7 2 7 5.5" />
-                    </svg>
-                  </span>
-                  <input
-                    id="card-holder"
-                    v-model="formTarjeta.titular"
-                    type="text"
-                    autocomplete="cc-name"
-                    placeholder="COMO FIGURA EN EL PLÁSTICO"
-                    class="field-input field-input-uppercase"
-                  />
-                </div>
-              </div>
-
-              <!-- Vencimiento y CVV -->
-              <div class="form-row-two">
-                <div class="field-group">
-                  <div class="field-label-row">
-                    <label for="card-expiry" class="field-label">Vencimiento (MM/AA)</label>
-                  </div>
-
-                  <div class="input-shell">
-                    <span class="input-icon-left" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-                        <rect x="4" y="5" width="16" height="15" rx="2" />
-                        <path stroke-linecap="round" d="M8 3v4M16 3v4M4 10h16" />
-                      </svg>
-                    </span>
-                    <input
-                      id="card-expiry"
-                      type="text"
-                      inputmode="numeric"
-                      autocomplete="cc-exp"
-                      maxlength="5"
-                      :value="formTarjeta.vencimiento"
-                      placeholder="10/28"
-                      class="field-input"
-                      @input="formatearVencimiento"
-                    />
-                  </div>
-                </div>
-
-                <div class="field-group">
-                  <div class="field-label-row">
-                    <label for="card-cvv" class="field-label">Código de Seguridad</label>
-                    <span class="field-hint field-hint-inline">
-                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
-                        <circle cx="8" cy="8" r="6" />
-                        <path stroke-linecap="round" d="M6.6 6.4a1.5 1.5 0 1 1 2.2 1.3c-.6.3-.8.7-.8 1.3M8 11.4v.1" />
-                      </svg>
-                      <span>CVV</span>
-                    </span>
-                  </div>
-
-                  <div class="input-shell">
-                    <span class="input-icon-left" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-                        <rect x="3" y="6" width="18" height="12" rx="2" />
-                        <path stroke-linecap="round" d="M7 12h2M11 12h2M15 12h2" />
-                      </svg>
-                    </span>
-                    <input
-                      id="card-cvv"
-                      v-model="formTarjeta.cvv"
-                      :type="mostrarCvv ? 'text' : 'password'"
-                      inputmode="numeric"
-                      autocomplete="cc-csc"
-                      maxlength="4"
-                      placeholder="•••"
-                      class="field-input"
-                    />
-                    <button
-                      type="button"
-                      class="toggle-cvv-btn"
-                      :aria-label="mostrarCvv ? 'Ocultar código CVV' : 'Mostrar código CVV'"
-                      @click="mostrarCvv = !mostrarCvv"
-                    >
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12Z"
-                        />
-                        <circle cx="12" cy="12" r="2.5" />
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Checkbox guardar tarjeta -->
-              <label class="save-card-check">
-                <input v-model="formTarjeta.guardarTarjeta" type="checkbox" class="check-native" />
-                <span class="check-box" aria-hidden="true">
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="m3.5 8.2 3 3 6-6.2" />
-                  </svg>
-                </span>
-                <span class="check-text">
-                  Guardar esta tarjeta de forma segura en mi bóveda Zantedeschia para futuras compras
-                  florales
-                </span>
-              </label>
+              <!-- Formulario seguro de Stripe (Payment Element) -->
+              <div ref="contenedorTarjeta" class="stripe-element"></div>
+              <p v-if="!stripeListo && !errorStripe" class="stripe-cargando">
+                Cargando el formulario seguro de Stripe…
+              </p>
+              <p v-if="errorStripe" class="payment-error" role="alert">{{ errorStripe }}</p>
+              <p class="stripe-prueba">
+                <strong>Modo de prueba:</strong> no se hacen cargos reales. Usa la tarjeta
+                <code>4242 4242 4242 4242</code>, cualquier fecha futura y cualquier CVC.
+              </p>
 
               <p v-if="errorPago" class="payment-error" role="alert">{{ errorPago }}</p>
 
               <!-- Botón pagar -->
-              <button type="submit" class="pay-submit-btn" :disabled="!puedeConfirmar">
+              <button
+                type="submit"
+                class="pay-submit-btn"
+                :disabled="!puedeConfirmar || !stripeListo"
+              >
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -876,6 +827,27 @@ async function pagar() {
 </template>
 
 <style scoped>
+.stripe-element {
+  min-height: 3rem;
+}
+.stripe-cargando {
+  margin: 0;
+  font-size: 0.9rem;
+  opacity: 0.7;
+}
+.stripe-prueba {
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  border-radius: 10px;
+  background: #f4f1ec;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.method-tab.is-soon {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .payment-page {
   --z-bg-page: #faf9f6;
   --z-bg-surface: #ffffff;

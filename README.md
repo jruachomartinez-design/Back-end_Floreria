@@ -3125,7 +3125,7 @@ El MVP priorizado en la Unidad 1 queda implementado y conectado al backend real.
 | RF-USER-13 | Direcciones de entrega | Implementado | `DireccionesCliente.vue` en el perfil |
 | RF-USER-14 | Cambiar credenciales | Implementado | Tarjeta «Seguridad & Acceso»: contraseña nueva confirmando la actual (cierra las demás sesiones); MFA y pregunta secreta en el mismo perfil |
 | RF-USER-15 | Iniciar sesión | Implementado | `IniciarSesionView`, con segundo paso MFA |
-| RF-USER-16 | Pago con pasarela | Simulado | Formulario de tarjeta sin cobro |
+| RF-USER-16 | Pago con pasarela | Implementado (modo de prueba) | `CompraPagoView` con Stripe Payment Element: los datos de la tarjeta van directo a Stripe. El backend calcula el monto (`POST /payments/intent`) y solo marca el pedido como pagado tras verificar el cobro con Stripe (`POST /payments/confirm`). Mercado Pago y OXXO aparecen como «próximamente» |
 | RF-USER-17 | Cerrar sesión | Implementado | `POST /auth/logout` revoca la sesión en el servidor |
 | RF-USER-18 | Confirmación del pedido | Implementado | Al terminar la compra, `POST /orders/:id/confirmation` envía al correo del cliente el folio, la fecha y dirección de entrega, los productos y el total; `CompraConfirmacionView` muestra a qué correo se envió y permite reenviarlo |
 | RF-USER-19 | Restablecer contraseña | Implementado | Correo y pregunta secreta ([sección 6](#6-recuperación-de-contraseña)) |
@@ -3151,7 +3151,7 @@ El MVP priorizado en la Unidad 1 queda implementado y conectado al backend real.
 | Frontend | Vue 3, Vite, Pinia, Vue Router | `frontend/src/views` (cliente, cuenta, admin), `services/` (un servicio por recurso), `stores/` (sesión y carrito), `layouts/` (cliente y admin) |
 | Backend | NestJS 11, TypeORM, class-validator | Un módulo por recurso (`users`, `products`, `categories`, `orders`, `order_items`, `addresses`, `customer_addresses`, `product_favorites`, `roles`, `auth`), cada uno con controlador, servicio, DTOs y entidad |
 | Base de datos | PostgreSQL (Aiven, conexión SSL) | Esquema versionado con 6 migraciones en `src/database/migrations` |
-| Pruebas | Jest | 23 suites y 66 pruebas unitarias; se ejecutan en CI en cada PR |
+| Pruebas | Jest | 25 suites y 80 pruebas unitarias; se ejecutan en CI en cada PR |
 
 **Integración.** Toda llamada del frontend pasa por `frontend/src/services/api.js`, que agrega el token, normaliza los errores del backend y, ante un 401, renueva la sesión con el refresh token una sola vez (las peticiones simultáneas comparten la misma renovación) antes de reintentar. Si la renovación falla, cierra la sesión local.
 
@@ -3212,6 +3212,7 @@ Por defecto toda ruta que modifica datos exige JWT. El rol `admin` se valida con
 | `/categories` | `GET` | — | `POST`, `PATCH`, `DELETE` |
 | `/orders` | — | `POST` (solo estados *apartado* o *pagado*), `GET`, `POST :id/confirmation` (5/min) | `PATCH`, `DELETE`, `GET notifications`, todos los pedidos |
 | `/order-items` | — | `POST` (precio fijado por el servidor), `GET` | `PATCH`, `DELETE` |
+| `/payments` | — | `POST intent` y `POST confirm` sobre pedidos propios (10/min) | — |
 | `/customer-addresses`, `/product-favorites` | — | CRUD de lo propio | Todo |
 | `/addresses` | — | `POST` (idempotente) | `GET`, `PATCH`, `DELETE` |
 | `/users`, `/roles` | — | — | CRUD completo |
@@ -3220,7 +3221,7 @@ Por defecto toda ruta que modifica datos exige JWT. El rol `admin` se valida con
 
 | Riesgo OWASP | Medidas aplicadas |
 | --- | --- |
-| A01 Control de acceso roto | Guards por ruta, roles, filtro por dueño y 404 en recursos ajenos; el cliente no puede fijar `userId`, precios ni estados restringidos |
+| A01 Control de acceso roto | Guards por ruta, roles, filtro por dueño y 404 en recursos ajenos; el cliente no puede fijar `userId`, precios ni estados restringidos; los pedidos de clientes nacen «apartados» y solo el servidor los marca como pagados tras verificar el cobro con Stripe |
 | A02 Fallas criptográficas | bcrypt para contraseñas y respuestas; SHA-256 para refresh y reset tokens; AES-256-GCM para secretos TOTP; SSL hacia la base de datos |
 | A03 Inyección | Consultas parametrizadas de TypeORM; `ValidationPipe` global con `whitelist` (descarta campos no declarados en el DTO) |
 | A04 Diseño inseguro | Respuestas genéricas en recuperación; tokens de un solo uso con expiración; cierre de sesiones al cambiar la contraseña |
@@ -3272,7 +3273,9 @@ Para generar un secreto: `node -e "console.log(require('crypto').randomBytes(48)
 | `MFA_ENCRYPTION_KEY` | No | Llave del cifrado de secretos TOTP; si falta, se deriva de `JWT_SECRET` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | No | Envío real del correo de recuperación (por ejemplo, Gmail con contraseña de aplicación) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Solo para `seed:admin` | Cuenta de administrador inicial |
+| `STRIPE_SECRET_KEY` | Para pagar con tarjeta | Llave **secreta** de Stripe en modo de prueba (`sk_test_…`); el backend rechaza llaves live |
 | `VITE_API_URL` (frontend) | Sí | URL del backend |
+| `VITE_STRIPE_PUBLIC_KEY` (frontend) | Para pagar con tarjeta | Llave **publicable** de Stripe (`pk_test_…`); va en `frontend/.env` |
 
 ## 11. Metodología Scrum y análisis de riesgos por sprint
 
