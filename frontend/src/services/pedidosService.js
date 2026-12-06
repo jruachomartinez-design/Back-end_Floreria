@@ -56,3 +56,19 @@ export function crearArticuloPedido({ orderId, productId, quantity, unit_price }
     }),
   })
 }
+
+/**
+ * Cambia el estado de un pedido con PATCH /orders/:id (solo administrador, RF-ADMIN-11).
+ * Estados válidos: reserved, paid, fulfilled.
+ */
+export function actualizarEstadoPedido(id, status) {
+  return api(`/orders/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) })
+}
+
+/** Total de un pedido a partir de sus renglones (precio guardado × cantidad). */
+export function totalPedido(pedido) {
+  return (pedido.order_items ?? []).reduce(
+    (suma, item) => suma + Number(item.unit_price) * Number(item.quantity),
+    0,
+  )
+}

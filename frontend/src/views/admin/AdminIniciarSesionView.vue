@@ -1,17 +1,55 @@
 <script setup>
-// Le toca a Joan — issue #27 / #30
-// Login del admin (RF-ADMIN-01, 15), frame "A1 · Inicio de sesión (Administrador)"
-// es casi igual al del cliente pero sin header y con el link para regresar al sitio
+// Login del admin (RF-ADMIN-01), frame "A1 · Inicio de sesión (Administrador)"
+// Usa el mismo POST /auth/login que el cliente, pero solo deja pasar al rol admin.
 import { ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import { iniciarSesionApi } from '@/services/authService'
+import { api } from '@/services/api'
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
 
 const correo = ref('')
 const contrasena = ref('')
 const recordarme = ref(false)
 const error = ref('')
+const cargando = ref(false)
 
-function iniciarSesion() {
-  // TODO: mismo POST /auth/login, pero si el rol no es admin hay que mostrar error
+async function iniciarSesion() {
   error.value = ''
+  cargando.value = true
+  try {
+    const res = await iniciarSesionApi({
+      email: correo.value.trim(),
+      password: contrasena.value,
+    })
+
+    if (res.user?.role !== 'admin') {
+      // La cuenta existe pero no es de administrador: se cierra esa sesión en el back.
+      await api('/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${res.access_token}` },
+      }).catch(() => {})
+      error.value = 'Esta cuenta no tiene permisos de administrador.'
+      return
+    }
+
+    auth.guardarSesion(res.access_token, res.user, res.refresh_token)
+    const destino =
+      typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/admin')
+        ? route.query.redirect
+        : '/admin'
+    router.push(destino)
+  } catch (err) {
+    error.value =
+      err.status === 401
+        ? 'Correo o contraseña incorrectos.'
+        : err.message || 'No se pudo iniciar sesión. Verifica que el servidor esté encendido.'
+  } finally {
+    cargando.value = false
+  }
 }
 </script>
 
@@ -44,7 +82,9 @@ function iniciarSesion() {
 
         <p v-if="error" class="mensaje-error">{{ error }}</p>
 
-        <button type="submit" class="boton">Iniciar sesión</button>
+        <button type="submit" class="boton" :disabled="cargando">
+          {{ cargando ? 'Ingresando…' : 'Iniciar sesión' }}
+        </button>
       </form>
 
       <RouterLink to="/" class="texto-centro">← Volver al sitio de clientes</RouterLink>

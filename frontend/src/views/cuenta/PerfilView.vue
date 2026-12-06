@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { api } from '@/services/api'
 import { obtenerFavoritosDeUsuario } from '@/services/favoritosService'
 import { obtenerPedidosDeUsuario } from '@/services/pedidosService'
+import DireccionesCliente from '@/components/DireccionesCliente.vue'
 
 import flowerShopLogo from '@/assets/imagenes/flower-shop-logo.png'
 import imagenRespaldo from '@/assets/imagenes/imagenes-CatalogoVista/bouquet-rosas-red-naomi.jpg'
@@ -360,6 +361,9 @@ onBeforeUnmount(() => {
               </div>
             </div>
           </section>
+
+          <!-- Direcciones de entrega (RF-USER-13) -->
+          <DireccionesCliente v-if="auth.estaLogueado && !auth.esAdmin" />
 
           <!-- Tarjeta Tus Flores Favoritas Registradas -->
           <section class="favorites-preview-card" aria-label="Tus flores favoritas registradas">

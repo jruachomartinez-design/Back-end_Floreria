@@ -46,3 +46,19 @@ export function vincularDireccionCliente(userId, addressId) {
     }),
   })
 }
+
+/**
+ * Cambia la dirección de un registro cliente-dirección con PATCH /customer-addresses/:id.
+ * Las direcciones se comparten entre clientes, así que editar = apuntar a otra dirección.
+ */
+export function actualizarDireccionCliente(customerAddressId, addressId) {
+  return api(`/customer-addresses/${customerAddressId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ addressId: Number(addressId) }),
+  })
+}
+
+/** Desvincula una dirección de la cuenta con DELETE /customer-addresses/:id. */
+export function eliminarDireccionCliente(customerAddressId) {
+  return api(`/customer-addresses/${customerAddressId}`, { method: 'DELETE' })
+}
