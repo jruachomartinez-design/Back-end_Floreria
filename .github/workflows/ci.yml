@@ -27,8 +27,53 @@ jobs:
       - name: Compilar
         run: pnpm run build
 
-      - name: Pruebas unitarias
-        run: pnpm test
+      - name: Pruebas unitarias con cobertura
+        run: pnpm test:cov --coverageReporters=text-summary --coverageReporters=lcov
+
+      - name: Guardar reporte de cobertura
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-backend
+          path: coverage/lcov-report
+          retention-days: 30
+
+  integracion:
+    name: Integración y seguridad (API + PostgreSQL)
+    runs-on: ubuntu-latest
+    # Base desechable solo para las pruebas; nunca se usa la de Aiven.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: floreria_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DB_HOST: localhost
+      TEST_DB_PORT: 5432
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Pruebas de integración, autenticación y seguridad
+        run: pnpm test:e2e
 
   frontend:
     name: Frontend (build)

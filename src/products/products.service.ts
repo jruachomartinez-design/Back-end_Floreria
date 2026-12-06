@@ -71,7 +71,8 @@ export class ProductsService {
     if (search?.trim()) {
       qb.andWhere(
         '(product.name ILIKE :search OR product.description ILIKE :search)',
-        { search: `%${search.trim()}%` },
+        // Se escapan los comodines de LIKE para que "%" o "_" se busquen como texto.
+        { search: `%${search.trim().replace(/[\\%_]/g, '\\$&')}%` },
       );
     }
 

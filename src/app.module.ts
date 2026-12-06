@@ -29,7 +29,11 @@ import { RequestLoggerMiddleware } from './common/request-logger.middleware';
 
     // Límite general: 100 peticiones por minuto por IP (OWASP API4: consumo de recursos).
     // Los endpoints de autenticación tienen un límite más estricto con @Throttle.
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
+    // DISABLE_THROTTLE solo lo activan las pruebas de integración (nunca en producción).
+    ThrottlerModule.forRoot({
+      throttlers: [{ ttl: 60_000, limit: 100 }],
+      skipIf: () => process.env.DISABLE_THROTTLE === 'true',
+    }),
 
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
