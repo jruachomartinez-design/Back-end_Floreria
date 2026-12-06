@@ -1,5 +1,6 @@
 import { IsEmail, IsOptional, IsString, MaxLength } from 'class-validator';
 import { IsStrongPassword } from '../../auth/dto/password-policy.decorator';
+import { IsMxPhone } from './phone.decorator';
 
 export class CreateUserDto {
   @IsString()
@@ -19,9 +20,7 @@ export class CreateUserDto {
   @MaxLength(100)
   email!: string;
 
-  @IsOptional()
-  @IsString()
-  @MaxLength(15)
+  @IsMxPhone()
   phone?: string;
 
   @IsStrongPassword()

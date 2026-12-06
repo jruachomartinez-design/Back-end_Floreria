@@ -1,6 +1,7 @@
 <script setup>
 // Registro del cliente (RF-USER-01), adaptado al diseño de Figma "Registro"
 import { reactive, ref } from 'vue'
+import { limpiarTelefono, MENSAJE_TELEFONO, telefonoValido } from '@/utils/telefono'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { registrarUsuarioApi } from '@/services/authService'
@@ -28,6 +29,10 @@ async function registrarse() {
 
   if (!aceptaTerminos.value) {
     error.value = 'Debes aceptar los términos del servicio para crear tu cuenta.'
+    return
+  }
+  if (!telefonoValido(datos.phone)) {
+    error.value = MENSAJE_TELEFONO
     return
   }
 
@@ -187,11 +192,13 @@ async function registrarse() {
             </span>
             <input
               id="reg-phone"
-              v-model="datos.phone"
+              :value="datos.phone"
               type="tel"
-              autocomplete="tel"
-              maxlength="15"
-              placeholder="+52 871 123 4567"
+              inputmode="numeric"
+              autocomplete="tel-national"
+              maxlength="10"
+              placeholder="8711234567"
+              @input="datos.phone = $event.target.value = limpiarTelefono($event.target.value)"
               class="field-input"
             />
           </div>
@@ -246,7 +253,12 @@ async function registrarse() {
   align-items: center;
   justify-content: center;
   padding: 2.75rem 1.25rem 4rem;
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family:
+    'Plus Jakarta Sans',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
 }
 
 .auth-card {
@@ -323,7 +335,9 @@ async function registrarse() {
   border: 1px solid #e6e0d6;
   border-radius: 10px;
   background-color: #ffffff;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .input-shell:focus-within {

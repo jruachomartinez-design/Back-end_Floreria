@@ -6,6 +6,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { IsStrongPassword } from './password-policy.decorator';
+import { IsMxPhone } from '../../users/dto/phone.decorator';
 
 /**
  * Edición del perfil propio (RF-USER-12) y cambio de contraseña (RF-USER-14).
@@ -37,9 +38,7 @@ export class UpdateProfileDto {
   @MaxLength(100)
   email?: string;
 
-  @IsOptional()
-  @IsString()
-  @MaxLength(15)
+  @IsMxPhone()
   phone?: string;
 
   @IsOptional()
