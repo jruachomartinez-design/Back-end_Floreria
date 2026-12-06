@@ -1,10 +1,15 @@
 import { NestFactory, Reflector } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { ClassSerializerInterceptor, ValidationPipe } from '@nestjs/common';
 import helmet from 'helmet';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // En Render la app corre detrás de un proxy: así req.ip es la IP real del
+  // cliente (la usan el límite de peticiones, los logs y las sesiones).
+  app.set('trust proxy', 1);
 
   // Orígenes permitidos, separados por coma. Ej: FRONTEND_URL=https://floreria.com,https://www.floreria.com
   const allowedOrigins = (process.env.FRONTEND_URL ?? 'http://localhost:5173')

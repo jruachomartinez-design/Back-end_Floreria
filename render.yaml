@@ -1,0 +1,45 @@
+# Despliegue del backend en Render (plan gratuito).
+# Los valores marcados con sync: false se capturan en el panel de Render y no
+# se guardan en el repositorio. El certificado de Aiven se sube como
+# "Secret File" con el nombre ca.crt (queda en /etc/secrets/ca.crt).
+services:
+  - type: web
+    name: floreria-backend
+    runtime: node
+    plan: free
+    region: oregon
+    branch: main
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
+    startCommand: node dist/main
+    healthCheckPath: /health
+    # Solo se despliega cuando el CI de GitHub Actions pasó en main.
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: DB_SSL
+        value: "true"
+      - key: DB_CA_CERT
+        value: /etc/secrets/ca.crt
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: MFA_ENCRYPTION_KEY
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
