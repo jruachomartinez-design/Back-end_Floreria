@@ -13,6 +13,7 @@ import { CategoriesModule } from './categories/categories.module';
 import { ProductsModule } from './products/products.module';
 import { ProductFavoritesModule } from './product_favorites/product_favorites.module';
 import { OrdersModule } from './orders/orders.module';
+import { PaymentsModule } from './payments/payments.module';
 import { OrderItemsModule } from './order_items/order_items.module';
 import { AuthModule } from './auth/auth.module';
 import { AppController } from './app.controller';
@@ -41,6 +42,7 @@ import { AppService } from './app.service';
     ProductsModule,
     ProductFavoritesModule,
     OrdersModule,
+    PaymentsModule,
     OrderItemsModule,
     AuthModule,
   ],
