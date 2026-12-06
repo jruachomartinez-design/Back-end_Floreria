@@ -11,6 +11,7 @@ import {
   cerrarOtrasSesiones,
 } from '@/services/authService'
 import { describirDispositivo, formatoFechaSesion, reglasContrasena } from '@/utils/sesiones'
+import { limpiarTelefono, MENSAJE_TELEFONO, telefonoValido } from '@/utils/telefono'
 
 const auth = useAuthStore()
 
@@ -61,6 +62,10 @@ async function guardarDatos() {
   avisoDatos.value = ''
   if (!Object.keys(cambiosDatos.value).length) {
     errorDatos.value = 'No hay cambios que guardar.'
+    return
+  }
+  if ('phone' in cambiosDatos.value && !telefonoValido(datos.phone)) {
+    errorDatos.value = MENSAJE_TELEFONO
     return
   }
   guardandoDatos.value = true
@@ -173,7 +178,15 @@ onMounted(() => {
         </label>
         <label class="campo">
           Teléfono
-          <input v-model="datos.phone" type="tel" autocomplete="tel" maxlength="15" />
+          <input
+            :value="datos.phone"
+            type="tel"
+            inputmode="numeric"
+            autocomplete="tel-national"
+            maxlength="10"
+            placeholder="8711234567"
+            @input="datos.phone = $event.target.value = limpiarTelefono($event.target.value)"
+          />
         </label>
         <label class="campo">
           Correo *

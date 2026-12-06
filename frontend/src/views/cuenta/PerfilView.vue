@@ -8,6 +8,7 @@ import { obtenerPedidosDeUsuario } from '@/services/pedidosService'
 import DireccionesCliente from '@/components/DireccionesCliente.vue'
 import SeguridadCuenta from '@/components/SeguridadCuenta.vue'
 import { describirDispositivo, formatoFechaSesion } from '@/utils/sesiones'
+import { limpiarTelefono, MENSAJE_TELEFONO, telefonoValido } from '@/utils/telefono'
 import {
   obtenerSesiones,
   cerrarSesionRemota,
@@ -117,9 +118,7 @@ async function cerrarDemasSesiones() {
 }
 
 const entregasActivasLabel = computed(() =>
-  entregasActivasCount.value === 1
-    ? '1 en proceso'
-    : `${entregasActivasCount.value} en proceso`,
+  entregasActivasCount.value === 1 ? '1 en proceso' : `${entregasActivasCount.value} en proceso`,
 )
 
 const totalPedidosLabel = computed(() =>
@@ -206,6 +205,11 @@ async function guardarCambios() {
     feedbackMensaje.value = 'No hay cambios que guardar.'
     return
   }
+  if ('phone' in cambios && !telefonoValido(cambios.phone)) {
+    feedbackTipo.value = 'error'
+    feedbackMensaje.value = MENSAJE_TELEFONO
+    return
+  }
   if (!cambios.first_name && 'first_name' in cambios) {
     feedbackTipo.value = 'error'
     feedbackMensaje.value = 'El nombre no puede quedar vacío.'
@@ -247,14 +251,17 @@ async function guardarCambios() {
     feedbackTipo.value = 'ok'
     feedbackMensaje.value = res.password_changed
       ? `Cambios guardados. Tu contraseña se actualizó${
-          res.sessions_closed ? ` y se cerró la sesión en ${res.sessions_closed} dispositivo(s)` : ''
+          res.sessions_closed
+            ? ` y se cerró la sesión en ${res.sessions_closed} dispositivo(s)`
+            : ''
         }.`
       : 'Cambios guardados.'
     if (res.password_changed) cargarSesiones()
   } catch (err) {
     feedbackTipo.value = 'error'
     if (err.status === 401) feedbackMensaje.value = 'La contraseña actual no es correcta.'
-    else if (err.status === 409) feedbackMensaje.value = 'Ese correo ya está registrado en otra cuenta.'
+    else if (err.status === 409)
+      feedbackMensaje.value = 'Ese correo ya está registrado en otra cuenta.'
     else if (err.status === 429)
       feedbackMensaje.value = 'Demasiados intentos. Espera un minuto e inténtalo de nuevo.'
     else feedbackMensaje.value = err.message || 'No se pudieron guardar los cambios.'
@@ -296,7 +303,13 @@ onBeforeUnmount(() => {
       <header class="profile-header">
         <div class="profile-intro">
           <p class="member-eyebrow">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              aria-hidden="true"
+            >
               <path
                 stroke-linecap="round"
                 stroke-linejoin="round"
@@ -320,7 +333,11 @@ onBeforeUnmount(() => {
             <span class="status-badge-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
                 <circle cx="12" cy="9.5" r="4.5" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="m9.5 13.5-1 6.5 3.5-2 3.5 2-1-6.5" />
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="m9.5 13.5-1 6.5 3.5-2 3.5 2-1-6.5"
+                />
               </svg>
             </span>
             <div>
@@ -352,7 +369,13 @@ onBeforeUnmount(() => {
                 aria-label="Cambiar foto de perfil"
                 @click="abrirSelectorAvatar"
               >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  aria-hidden="true"
+                >
                   <path
                     stroke-linecap="round"
                     stroke-linejoin="round"
@@ -394,7 +417,10 @@ onBeforeUnmount(() => {
               <span class="card-icon-box" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
                   <circle cx="12" cy="8.5" r="3.5" />
-                  <path stroke-linecap="round" d="M5.5 19.5c0-3.3 2.9-5.2 6.5-5.2s6.5 1.9 6.5 5.2" />
+                  <path
+                    stroke-linecap="round"
+                    d="M5.5 19.5c0-3.3 2.9-5.2 6.5-5.2s6.5 1.9 6.5 5.2"
+                  />
                 </svg>
               </span>
 
@@ -458,7 +484,9 @@ onBeforeUnmount(() => {
 
               <div class="info-row-two">
                 <div class="soft-field-group">
-                  <label for="profile-second-last-name" class="field-kicker">APELLIDO MATERNO <span class="optional-tag">(opcional)</span></label>
+                  <label for="profile-second-last-name" class="field-kicker"
+                    >APELLIDO MATERNO <span class="optional-tag">(opcional)</span></label
+                  >
                   <div class="soft-input-box">
                     <input
                       id="profile-second-last-name"
@@ -484,12 +512,16 @@ onBeforeUnmount(() => {
                   <div class="soft-input-box">
                     <input
                       id="profile-phone"
-                      v-model="perfil.phone"
+                      :value="perfil.phone"
                       class="soft-input"
                       :disabled="!auth.estaLogueado"
                       type="tel"
-                      autocomplete="tel"
-                      maxlength="15"
+                      inputmode="numeric"
+                      autocomplete="tel-national"
+                      maxlength="10"
+                      @input="
+                        perfil.phone = $event.target.value = limpiarTelefono($event.target.value)
+                      "
                       placeholder="Sin teléfono registrado"
                     />
                     <span class="soft-input-icon" aria-hidden="true">
@@ -502,26 +534,30 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
-                <div class="soft-field-group">
-                  <label for="profile-email" class="field-kicker">CORREO ELECTRÓNICO PRINCIPAL</label>
-                  <div class="soft-input-box">
-                    <input
-                      id="profile-email"
-                      v-model="perfil.email"
-                      class="soft-input"
-                      :disabled="!auth.estaLogueado"
-                      type="email"
-                      autocomplete="email"
-                      maxlength="100"
-                    />
-                    <span class="soft-input-icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-                        <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
-                        <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 7 7.5 5.5L19.5 7" />
-                      </svg>
-                    </span>
-                  </div>
+              <div class="soft-field-group">
+                <label for="profile-email" class="field-kicker">CORREO ELECTRÓNICO PRINCIPAL</label>
+                <div class="soft-input-box">
+                  <input
+                    id="profile-email"
+                    v-model="perfil.email"
+                    class="soft-input"
+                    :disabled="!auth.estaLogueado"
+                    type="email"
+                    autocomplete="email"
+                    maxlength="100"
+                  />
+                  <span class="soft-input-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                      <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="m4.5 7 7.5 5.5L19.5 7"
+                      />
+                    </svg>
+                  </span>
                 </div>
+              </div>
 
               <p class="field-footnote">
                 Edita los campos que quieras y confirma con tu
@@ -559,9 +595,7 @@ onBeforeUnmount(() => {
               </RouterLink>
             </div>
 
-            <p v-else class="fav-preview-empty">
-              Aún no tienes arreglos guardados en favoritos.
-            </p>
+            <p v-else class="fav-preview-empty">Aún no tienes arreglos guardados en favoritos.</p>
           </section>
         </div>
 
@@ -577,11 +611,7 @@ onBeforeUnmount(() => {
                     stroke-linejoin="round"
                     d="M12 3.5 5.5 6.3v5.4c0 4.3 2.7 7.9 6.5 9.1 3.8-1.2 6.5-4.8 6.5-9.1V6.3L12 3.5Z"
                   />
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M12 8.5v5M9.5 11h5"
-                  />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 8.5v5M9.5 11h5" />
                 </svg>
               </span>
 
@@ -594,9 +624,19 @@ onBeforeUnmount(() => {
             </div>
 
             <div class="security-notice">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                aria-hidden="true"
+              >
                 <circle cx="8" cy="12" r="3" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M11 12h8.5M16.5 12v2.5M19 12v2" />
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M11 12h8.5M16.5 12v2.5M19 12v2"
+                />
               </svg>
               <p>
                 Para guardar cualquier cambio en tu perfil o actualizar tu clave, debes ingresar tu
@@ -627,7 +667,9 @@ onBeforeUnmount(() => {
                   <button
                     type="button"
                     class="eye-toggle-btn"
-                    :aria-label="verActual ? 'Ocultar contraseña actual' : 'Mostrar contraseña actual'"
+                    :aria-label="
+                      verActual ? 'Ocultar contraseña actual' : 'Mostrar contraseña actual'
+                    "
                     @click="verActual = !verActual"
                   >
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -692,7 +734,9 @@ onBeforeUnmount(() => {
                     type="button"
                     class="eye-toggle-btn"
                     :aria-label="
-                      verConfirmar ? 'Ocultar confirmación de contraseña' : 'Mostrar confirmación de contraseña'
+                      verConfirmar
+                        ? 'Ocultar confirmación de contraseña'
+                        : 'Mostrar confirmación de contraseña'
                     "
                     @click="verConfirmar = !verConfirmar"
                   >
@@ -717,7 +761,13 @@ onBeforeUnmount(() => {
                     class="criteria-item"
                     :class="{ 'is-met': criterio.ok }"
                   >
-                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      aria-hidden="true"
+                    >
                       <path stroke-linecap="round" stroke-linejoin="round" d="m3.5 8.5 3 3 6-6.5" />
                     </svg>
                     <span>{{ criterio.text }}</span>
@@ -739,13 +789,23 @@ onBeforeUnmount(() => {
                 class="save-profile-btn"
                 :disabled="guardando || !auth.estaLogueado"
               >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  aria-hidden="true"
+                >
                   <path
                     stroke-linecap="round"
                     stroke-linejoin="round"
                     d="M5 4.5h11l3 3V19a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5Z"
                   />
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 4.5v5h6v-5M8.5 20v-6h7v6" />
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M8.5 4.5v5h6v-5M8.5 20v-6h7v6"
+                  />
                 </svg>
                 <span>{{ guardando ? 'Guardando…' : 'Guardar Cambios del Perfil' }}</span>
               </button>
@@ -818,7 +878,13 @@ onBeforeUnmount(() => {
             </button>
 
             <button type="button" class="logout-btn" @click="salir">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                aria-hidden="true"
+              >
                 <path
                   stroke-linecap="round"
                   stroke-linejoin="round"
@@ -1065,7 +1131,9 @@ onBeforeUnmount(() => {
   place-items: center;
   padding: 5px;
   cursor: pointer;
-  transition: transform var(--z-transition), background-color var(--z-transition);
+  transition:
+    transform var(--z-transition),
+    background-color var(--z-transition);
 }
 
 .avatar-edit-btn:hover {
@@ -1246,7 +1314,9 @@ onBeforeUnmount(() => {
   border: 1px solid transparent;
   border-radius: var(--z-radius-md);
   background-color: var(--z-bg-soft);
-  transition: border-color var(--z-transition), background-color var(--z-transition);
+  transition:
+    border-color var(--z-transition),
+    background-color var(--z-transition);
 }
 
 .soft-input-box:focus-within {
@@ -1494,7 +1564,9 @@ onBeforeUnmount(() => {
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color var(--z-transition), transform var(--z-transition);
+  transition:
+    background-color var(--z-transition),
+    transform var(--z-transition);
 }
 
 .save-profile-btn:hover {
@@ -1615,7 +1687,9 @@ onBeforeUnmount(() => {
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color var(--z-transition), border-color var(--z-transition);
+  transition:
+    background-color var(--z-transition),
+    border-color var(--z-transition);
 }
 
 .logout-btn:hover {

@@ -2594,7 +2594,7 @@ Personas registradas en el sistema, tanto administradores como clientes.
 | `apellido_pat` | `VARCHAR(50)` |  | NN | Apellido paterno. |
 | `apellido_mat` | `VARCHAR(50)` |  |  | Apellido materno; opcional. |
 | `email` | `VARCHAR(100)` |  | NN, UQ | Correo electrónico, usado para iniciar sesión. |
-| `telefono` | `VARCHAR(15)` |  |  | Número telefónico de contacto. |
+| `telefono` | `VARCHAR(15)` |  |  | Número telefónico de contacto; la API acepta solo 10 dígitos (lada + número). |
 | `contraseña` | `VARCHAR(255)` |  | NN | Contraseña cifrada con hash (nunca en texto plano). |
 
 #### Direcciones
@@ -3151,7 +3151,7 @@ El MVP priorizado en la Unidad 1 queda implementado y conectado al backend real.
 | Frontend | Vue 3, Vite, Pinia, Vue Router | `frontend/src/views` (cliente, cuenta, admin), `services/` (un servicio por recurso), `stores/` (sesión y carrito), `layouts/` (cliente y admin) |
 | Backend | NestJS 11, TypeORM, class-validator | Un módulo por recurso (`users`, `products`, `categories`, `orders`, `order_items`, `addresses`, `customer_addresses`, `product_favorites`, `roles`, `auth`), cada uno con controlador, servicio, DTOs y entidad |
 | Base de datos | PostgreSQL (Aiven, conexión SSL) | Esquema versionado con 6 migraciones en `src/database/migrations` |
-| Pruebas | Jest | 25 suites y 80 pruebas unitarias; se ejecutan en CI en cada PR |
+| Pruebas | Jest | 26 suites y 87 pruebas unitarias; se ejecutan en CI en cada PR |
 
 **Integración.** Toda llamada del frontend pasa por `frontend/src/services/api.js`, que agrega el token, normaliza los errores del backend y, ante un 401, renueva la sesión con el refresh token una sola vez (las peticiones simultáneas comparten la misma renovación) antes de reintentar. Si la renovación falla, cierra la sesión local.
 
