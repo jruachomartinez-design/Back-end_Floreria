@@ -77,3 +77,8 @@ export function totalPedido(pedido) {
 export function enviarConfirmacionPedido(id) {
   return api(`/orders/${id}/confirmation`, { method: 'POST' })
 }
+
+// Notificaciones del panel (RF-ADMIN-10): pedidos por atender y nuevos desde `desdeId`.
+export function obtenerNotificacionesPedidos(desdeId = 0) {
+  return api(`/orders/notifications?since=${Number(desdeId) || 0}`)
+}

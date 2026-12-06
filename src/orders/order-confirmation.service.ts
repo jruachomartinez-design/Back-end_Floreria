@@ -1,4 +1,7 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { User } from '../users/entities/user.entity';
 import { MailService } from '../auth/mail.service';
 import { Order } from './entities/order.entity';
 
@@ -23,7 +26,15 @@ const escapeHtml = (value: string) =>
 /** Correo de confirmación de pedido con folio y resumen (RF-USER-18). */
 @Injectable()
 export class OrderConfirmationService {
-  constructor(private readonly mail: MailService) {}
+  private readonly logger = new Logger(OrderConfirmationService.name);
+  // Pedidos ya avisados a los admins en este proceso: si el cliente reenvía
+  // su confirmación, el admin no recibe el aviso otra vez.
+  private readonly notifiedOrders = new Set<number>();
+
+  constructor(
+    private readonly mail: MailService,
+    @InjectRepository(User) private readonly users: Repository<User>,
+  ) {}
 
   folio(order: Pick<Order, 'id'>): string {
     return `#${order.id}`;
@@ -98,6 +109,49 @@ export class OrderConfirmationService {
       text,
       html,
     );
+    await this.notifyAdmins(order, folio, total, address, deliveryDate);
     return { folio, email: order.user.email };
+  }
+
+  /**
+   * Aviso por correo a los administradores de un pedido nuevo (RF-ADMIN-10).
+   * Solo para pedidos recientes y una vez por pedido; si falla no afecta al cliente.
+   */
+  private async notifyAdmins(
+    order: Order,
+    folio: string,
+    total: string,
+    address: string,
+    deliveryDate: string,
+  ): Promise<void> {
+    const recent =
+      Date.now() - new Date(order.createdAt).getTime() < 30 * 60 * 1000;
+    if (!recent || this.notifiedOrders.has(order.id)) return;
+    this.notifiedOrders.add(order.id);
+
+    try {
+      const admins = await this.users.find({
+        where: { role: { name: 'admin' } },
+        relations: { role: true },
+      });
+      const customer = [order.user.first_name, order.user.last_name]
+        .filter(Boolean)
+        .join(' ');
+      const text =
+        `Nuevo pedido ${folio} de ${customer} (${order.user.email}).\n\n` +
+        `Estado: ${STATUS_LABELS[order.status] ?? order.status}\n` +
+        `Entrega: ${deliveryDate}\nDirección: ${address}\nTotal: ${total}\n\n` +
+        `Revísalo en el panel de administración.`;
+      await Promise.all(
+        admins.map((admin) =>
+          this.mail.send(admin.email, `Nuevo pedido ${folio}`, text),
+        ),
+      );
+    } catch (error) {
+      this.logger.error(
+        `No se pudo avisar a los admins del pedido ${folio}`,
+        error as Error,
+      );
+    }
   }
 }

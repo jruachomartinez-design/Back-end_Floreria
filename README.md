@@ -3137,7 +3137,7 @@ El MVP priorizado en la Unidad 1 queda implementado y conectado al backend real.
 | RF-ADMIN-01 / 02 | Iniciar y cerrar sesión en el panel | Implementado | `AdminIniciarSesionView` (solo rol `admin`, con MFA), `AdminLayout` |
 | RF-ADMIN-03 a 07 | Consultar, crear, editar, eliminar (soft delete) y gestionar stock | Implementado | `AdminProductosView` |
 | RF-ADMIN-08 / 09 | Lista y detalle de pedidos | Implementado | `AdminPedidosView`, `AdminPedidoDetalleView` |
-| RF-ADMIN-10 | Notificación de pedidos nuevos | Pendiente (fuera del MVP) | — |
+| RF-ADMIN-10 | Notificación de pedidos nuevos | Implementado | El menú del panel consulta `GET /orders/notifications` cada 30 s: contador de pedidos nuevos en «Pedidos», total por atender y aviso emergente «Nuevo pedido #N» con enlace al detalle. Además, al confirmarse la compra se avisa por correo a los administradores (una vez por pedido) |
 | RF-ADMIN-11 | Marcar pedido como atendido y contactar | Implementado | Cambio de estado y enlace `wa.me` en el detalle |
 | RF-ADMIN-12 | Restaurar producto eliminado | Implementado | `AdminProductosView` (filtro de eliminados) |
 | RF-ADMIN-13 | CRUD de categorías | Implementado | `AdminCategoriasView` (409 si la categoría tiene productos) |
@@ -3210,7 +3210,7 @@ Por defecto toda ruta que modifica datos exige JWT. El rol `admin` se valida con
 | `/auth` | `signup`, `login`, `mfa/verify`, `refresh`, `password/*` | `me`, `logout`, `sessions`, `mfa/setup`, `mfa/enable`, `mfa/disable`, `security-question` | — |
 | `/products` | `GET` | — | `POST`, `PATCH`, `PATCH :id/availability`, `DELETE` |
 | `/categories` | `GET` | — | `POST`, `PATCH`, `DELETE` |
-| `/orders` | — | `POST` (solo estados *apartado* o *pagado*), `GET`, `POST :id/confirmation` (5/min) | `PATCH`, `DELETE`, todos los pedidos |
+| `/orders` | — | `POST` (solo estados *apartado* o *pagado*), `GET`, `POST :id/confirmation` (5/min) | `PATCH`, `DELETE`, `GET notifications`, todos los pedidos |
 | `/order-items` | — | `POST` (precio fijado por el servidor), `GET` | `PATCH`, `DELETE` |
 | `/customer-addresses`, `/product-favorites` | — | CRUD de lo propio | Todo |
 | `/addresses` | — | `POST` (idempotente) | `GET`, `PATCH`, `DELETE` |

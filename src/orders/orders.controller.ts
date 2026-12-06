@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  DefaultValuePipe,
   Delete,
   Get,
   HttpCode,
@@ -9,6 +10,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
@@ -42,6 +44,18 @@ export class OrdersController {
   @Get()
   findAll(@CurrentUser() user: AuthUser) {
     return this.ordersService.findAllFor(user);
+  }
+
+  /**
+   * Notificaciones del panel de admin (RF-ADMIN-10): pedidos por atender y
+   * pedidos nuevos con id mayor a `since` (el último que el admin ya vio).
+   */
+  @Get('notifications')
+  @Roles('admin')
+  notifications(
+    @Query('since', new DefaultValuePipe(0), ParseIntPipe) since: number,
+  ) {
+    return this.ordersService.notifications(since);
   }
 
   /**
