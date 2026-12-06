@@ -1,4 +1,4 @@
-import { User } from '../../../backend/dist/users/entities/user.entity';
+import { User } from '../../users/entities/user.entity';
 import { Product } from '../../products/entities/product.entity';
 export declare class ProductFavorite {
     id: number;

@@ -1,4 +1,4 @@
-import { User } from '../../../backend/dist/users/entities/user.entity';
+import { User } from '../../users/entities/user.entity';
 import { CustomerAddress } from '../../customer_addresses/entities/customer_address.entity';
 import { OrderItem } from '../../order_items/entities/order_item.entity';
 export declare class Order {
