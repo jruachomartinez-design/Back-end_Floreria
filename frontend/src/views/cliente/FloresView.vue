@@ -582,6 +582,7 @@ onBeforeUnmount(() => {
                 <span class="card-badge">{{ product.category?.name || 'ZANTEDESCHIA' }}</span>
 
                 <button
+                  v-if="!auth.esAdmin"
                   type="button"
                   class="fav-btn"
                   :class="{ 'is-fav': esFavorito(product.id) }"
@@ -633,6 +634,7 @@ onBeforeUnmount(() => {
                   </div>
 
                   <button
+                    v-if="!auth.esAdmin"
                     type="button"
                     class="add-btn"
                     :class="{ 'is-added': Boolean(addedIds[product.id]) }"

@@ -245,6 +245,7 @@ onBeforeUnmount(() => {
               </span>
 
               <button
+                v-if="!auth.esAdmin"
                 type="button"
                 class="fav-btn"
                 :class="{ 'is-fav': esFavorito(producto.id) }"
@@ -296,7 +297,7 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
-              <div class="quantity-group">
+              <div v-if="!auth.esAdmin" class="quantity-group">
                 <span class="purchase-label">CANTIDAD</span>
                 <div class="qty-stepper">
                   <button
@@ -322,7 +323,12 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
+            <!-- El admin no compra: se le ofrece ir a gestionar el producto -->
+            <RouterLink v-if="auth.esAdmin" to="/admin/productos" class="add-to-cart-btn">
+              <span>GESTIONAR EN EL INVENTARIO</span>
+            </RouterLink>
             <button
+              v-else
               type="button"
               class="add-to-cart-btn"
               :disabled="producto.stock <= 0"
@@ -399,6 +405,7 @@ onBeforeUnmount(() => {
                   </span>
 
                   <button
+                    v-if="!auth.esAdmin"
                     type="button"
                     class="fav-btn"
                     :class="{ 'is-fav': esFavorito(item.id) }"
@@ -444,6 +451,7 @@ onBeforeUnmount(() => {
                     </div>
 
                     <button
+                      v-if="!auth.esAdmin"
                       type="button"
                       class="related-add-btn"
                       :disabled="item.stock <= 0"
@@ -826,6 +834,7 @@ onBeforeUnmount(() => {
 }
 
 .add-to-cart-btn {
+  text-decoration: none;
   width: 100%;
   display: inline-flex;
   align-items: center;

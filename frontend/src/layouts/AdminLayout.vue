@@ -1,14 +1,62 @@
 <script setup>
 // Layout del admin con el menú lateral — le toca a Joan, issue #30
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { api } from '@/services/api'
 import { obtenerNotificacionesPedidos } from '@/services/pedidosService'
+import logo from '@/assets/imagenes/flower-shop-logo.png'
 
 const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()
+
+// ---------- Menú ----------
+// Íconos en trazo (estilo de la tienda), dibujados con paths SVG.
+const ICONOS = {
+  panel: ['M4 4h7v7H4z', 'M13 4h7v4h-7z', 'M13 10h7v10h-7z', 'M4 13h7v7H4z'],
+  inventario: ['M4 8l8-4 8 4-8 4-8-4Z', 'M4 8v8l8 4 8-4V8', 'M12 12v8'],
+  categorias: ['M4 5h7v7H4z', 'M13 5h7v7h-7z', 'M4 14h7v5H4z', 'M13 14h7v5h-7z'],
+  pedidos: ['M6 4h12v16H6z', 'M9 8h6', 'M9 12h6', 'M9 16h4'],
+  clientes: [
+    'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z',
+    'M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5',
+    'M16 4.5a3 3 0 0 1 0 6',
+    'M18 14.5c1.9.6 3 2.4 3 5.5',
+  ],
+  cuenta: [
+    'M12 3.5 5.5 6.3v5.4c0 4.3 2.7 7.9 6.5 9.1 3.8-1.2 6.5-4.8 6.5-9.1V6.3L12 3.5Z',
+    'm9.5 12 1.8 1.8 3.4-3.6',
+  ],
+}
+const secciones = [
+  { to: '/admin', texto: 'Panel general', icono: 'panel', exacto: true },
+  { to: '/admin/productos', texto: 'Inventario', icono: 'inventario' },
+  { to: '/admin/categorias', texto: 'Categorías', icono: 'categorias' },
+  { to: '/admin/pedidos', texto: 'Pedidos', icono: 'pedidos', pedidos: true },
+  { to: '/admin/clientes', texto: 'Clientes', icono: 'clientes' },
+  { to: '/admin/cuenta', texto: 'Mi cuenta', icono: 'cuenta' },
+]
+
+const menuAbierto = ref(false) // solo en celular
+watch(
+  () => route.fullPath,
+  () => {
+    menuAbierto.value = false
+  },
+)
+
+const nombreAdmin = computed(() =>
+  [auth.usuario?.first_name, auth.usuario?.last_name].filter(Boolean).join(' '),
+)
+const iniciales = computed(
+  () =>
+    [auth.usuario?.first_name, auth.usuario?.last_name]
+      .filter(Boolean)
+      .map((n) => n[0])
+      .join('')
+      .toUpperCase() || 'A',
+)
 
 // ---------- RF-ADMIN-10: aviso de pedidos nuevos ----------
 // Cada 30 s se consulta si hay pedidos con id mayor al último que el admin vio.
@@ -98,25 +146,111 @@ async function salir() {
 </script>
 
 <template>
-  <div class="admin">
-    <aside class="menu">
-      <strong>Administración</strong>
-      <RouterLink to="/admin" exact-active-class="activo">Panel general</RouterLink>
-      <RouterLink to="/admin/productos">Inventario</RouterLink>
-      <RouterLink to="/admin/categorias">Categorías</RouterLink>
-      <RouterLink to="/admin/pedidos" class="enlace-pedidos">
-        Pedidos
-        <span
-          v-if="nuevos.length"
-          class="insignia"
-          :aria-label="`${nuevos.length} pedidos nuevos`"
-          >{{ nuevos.length }}</span
+  <div class="admin" :class="{ 'menu-abierto': menuAbierto }">
+    <aside class="menu" aria-label="Menú de administración">
+      <div class="marca">
+        <RouterLink to="/admin" class="marca-enlace">
+          <img :src="logo" alt="" class="marca-logo" />
+          <span>
+            <strong>Zantedeschia</strong>
+            <small>Panel de administración</small>
+          </span>
+        </RouterLink>
+        <button
+          type="button"
+          class="boton-menu"
+          :aria-expanded="menuAbierto"
+          aria-label="Abrir menú"
+          @click="menuAbierto = !menuAbierto"
         >
-      </RouterLink>
-      <small v-if="porAtender" class="por-atender">{{ porAtender }} por atender</small>
-      <RouterLink to="/admin/clientes">Clientes</RouterLink>
-      <RouterLink to="/admin/cuenta">Mi cuenta</RouterLink>
-      <button type="button" @click="salir">Cerrar sesión</button>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path v-if="!menuAbierto" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16" />
+            <path v-else stroke-linecap="round" d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="menu-cuerpo">
+        <nav class="secciones">
+          <span class="secciones-titulo">Gestión</span>
+          <RouterLink
+            v-for="s in secciones"
+            :key="s.to"
+            :to="s.to"
+            class="seccion"
+            :active-class="s.exacto ? '' : 'activa'"
+            :exact-active-class="'activa'"
+          >
+            <svg
+              class="seccion-icono"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path v-for="d in ICONOS[s.icono]" :key="d" :d="d" />
+            </svg>
+            <span class="seccion-texto">
+              {{ s.texto }}
+              <small v-if="s.pedidos && porAtender" class="por-atender">
+                {{ porAtender }} por atender
+              </small>
+            </span>
+            <span
+              v-if="s.pedidos && nuevos.length"
+              class="insignia"
+              :aria-label="`${nuevos.length} pedidos nuevos`"
+              >{{ nuevos.length }}</span
+            >
+          </RouterLink>
+        </nav>
+
+        <div class="pie-menu">
+          <RouterLink to="/" class="ver-tienda">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 10 12 4l8 6v10H4z" />
+              <path d="M10 20v-6h4v6" />
+            </svg>
+            Ver la tienda
+          </RouterLink>
+
+          <div class="usuario">
+            <span class="avatar" aria-hidden="true">{{ iniciales }}</span>
+            <span class="usuario-datos">
+              <strong>{{ nombreAdmin || 'Administrador' }}</strong>
+              <small>{{ auth.usuario?.email }}</small>
+            </span>
+          </div>
+
+          <button type="button" class="salir" @click="salir">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M10 4.5H6a1.5 1.5 0 0 0-1.5 1.5v12A1.5 1.5 0 0 0 6 19.5h4M14.5 16l4-4-4-4M18.5 12H9"
+              />
+            </svg>
+            Cerrar sesión
+          </button>
+        </div>
+      </div>
     </aside>
 
     <main class="contenido">
@@ -141,48 +275,250 @@ async function salir() {
 
 <style scoped>
 .admin {
+  --menu-fondo: #173322;
+  --menu-fondo-2: #2f4f3e;
+  --menu-texto: #e8efe9;
+  --menu-tenue: rgba(232, 239, 233, 0.62);
+  --crema: #f4f1ec;
+  --acento: #8c2a1f;
+
   display: grid;
-  grid-template-columns: 220px 1fr;
+  grid-template-columns: 260px 1fr;
   min-height: 100vh;
+  background: var(--crema);
 }
+
+/* ---------- Menú lateral ---------- */
 .menu {
+  position: sticky;
+  top: 0;
+  height: 100vh;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  padding: 1.5rem 1rem;
-  border-right: 1px solid var(--color-border);
+  padding: 1.25rem 0.9rem;
+  background: linear-gradient(180deg, var(--menu-fondo) 0%, var(--menu-fondo-2) 100%);
+  color: var(--menu-texto);
+  overflow-y: auto;
 }
-.contenido {
-  padding: 2rem;
-}
-.enlace-pedidos {
-  display: inline-flex;
+.marca {
+  display: flex;
   align-items: center;
-  gap: 0.4rem;
+  justify-content: space-between;
+  padding: 0 0.4rem 1.25rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.marca-enlace {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: inherit;
+  text-decoration: none;
+}
+.marca-logo {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--crema);
+  padding: 4px;
+  object-fit: contain;
+}
+.marca-enlace span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.marca-enlace strong {
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+}
+.marca-enlace small {
+  font-size: 0.72rem;
+  color: var(--menu-tenue);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.boton-menu {
+  display: none;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.boton-menu svg {
+  width: 22px;
+  height: 22px;
+}
+
+.menu-cuerpo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding-top: 1.25rem;
+}
+.secciones {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.secciones-titulo {
+  padding: 0 0.75rem 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--menu-tenue);
+}
+.seccion {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 12px;
+  color: var(--menu-texto);
+  text-decoration: none;
+  font-weight: 500;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+.seccion:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.seccion.activa {
+  background: var(--crema);
+  color: var(--menu-fondo);
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+.seccion-icono {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+.seccion-texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.por-atender {
+  font-size: 0.72rem;
+  font-weight: 500;
+  opacity: 0.75;
 }
 .insignia {
   min-width: 1.4rem;
-  padding: 0.05rem 0.4rem;
+  padding: 0.1rem 0.45rem;
   border-radius: 999px;
-  background: #8c2a1f;
+  background: var(--acento);
   color: #fff;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 700;
   text-align: center;
 }
-.por-atender {
-  margin-top: -0.5rem;
-  font-size: 0.8rem;
-  opacity: 0.7;
+
+.pie-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
+.ver-tienda {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  color: var(--menu-tenue);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+.ver-tienda:hover {
+  color: var(--menu-texto);
+  background: rgba(255, 255, 255, 0.08);
+}
+.ver-tienda svg,
+.salir svg {
+  width: 18px;
+  height: 18px;
+}
+.usuario {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.7rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--crema);
+  color: var(--menu-fondo);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.usuario-datos {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+.usuario-datos strong {
+  font-size: 0.9rem;
+}
+.usuario-datos small {
+  overflow: hidden;
+  font-size: 0.75rem;
+  color: var(--menu-tenue);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.salir {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--menu-texto);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.salir:hover {
+  border-color: #e9b3a8;
+  background: rgba(140, 42, 31, 0.35);
+}
+
+/* ---------- Contenido ---------- */
+.contenido {
+  min-width: 0;
+  padding: 2rem;
+}
+
+/* ---------- Avisos de pedidos nuevos ---------- */
 .avisos-pedidos {
   position: fixed;
   right: 1rem;
   bottom: 1rem;
+  z-index: 50;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  z-index: 50;
   max-width: calc(100vw - 2rem);
 }
 .aviso-pedido {
@@ -190,10 +526,14 @@ async function salir() {
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
-  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--acento);
   border-radius: 10px;
-  background: var(--color-background-soft);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+}
+.aviso-pedido a {
+  color: var(--menu-fondo);
+  text-decoration: none;
 }
 .aviso-pedido button {
   border: none;
@@ -201,16 +541,37 @@ async function salir() {
   font-size: 1.2rem;
   cursor: pointer;
 }
-/* en celular el menú se pone arriba, Joan luego lo ajusta en el #32 */
-@media (max-width: 768px) {
+
+/* ---------- Celular: barra superior con menú desplegable ---------- */
+@media (max-width: 860px) {
   .admin {
     grid-template-columns: 1fr;
   }
   .menu {
-    flex-direction: row;
-    flex-wrap: wrap;
-    border-right: none;
-    border-bottom: 1px solid var(--color-border);
+    position: sticky;
+    z-index: 40;
+    height: auto;
+    padding: 0.75rem 1rem;
+    overflow: visible;
+  }
+  .marca {
+    padding: 0;
+    border-bottom: none;
+  }
+  .boton-menu {
+    display: grid;
+    place-items: center;
+  }
+  .menu-cuerpo {
+    display: none;
+  }
+  .menu-abierto .menu-cuerpo {
+    display: flex;
+    max-height: calc(100vh - 70px);
+    overflow-y: auto;
+  }
+  .contenido {
+    padding: 1.25rem 1rem;
   }
 }
 </style>

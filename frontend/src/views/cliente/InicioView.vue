@@ -103,6 +103,7 @@
             <div class="card-image-wrap">
               <span class="tag-pill">{{ flor.category?.name || 'Zantedeschia' }}</span>
               <button
+                v-if="!auth.esAdmin"
                 class="fav-btn"
                 :class="{ 'is-fav': esFavorito(flor.id) }"
                 :disabled="togglingFavorito === flor.id"
