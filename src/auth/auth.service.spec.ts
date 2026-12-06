@@ -23,6 +23,7 @@ describe('AuthService', () => {
     findByEmailWithRole: jest.Mock;
     findByIdWithRole: jest.Mock;
     updateSecurity: jest.Mock;
+    update: jest.Mock;
   };
   let sessions: {
     create: jest.Mock;
@@ -54,6 +55,7 @@ describe('AuthService', () => {
       findByEmailWithRole: jest.fn().mockResolvedValue(user),
       findByIdWithRole: jest.fn().mockResolvedValue(user),
       updateSecurity: jest.fn().mockResolvedValue(undefined),
+      update: jest.fn().mockResolvedValue(undefined),
     };
     sessions = {
       create: jest.fn().mockResolvedValue({ id: 33 }),
@@ -226,5 +228,57 @@ describe('AuthService', () => {
       [33, false],
       [40, true],
     ]);
+  });
+
+  describe('editar perfil', () => {
+    it('rechaza cambios sin la contraseña actual correcta', async () => {
+      await expect(
+        service.updateProfile(7, 33, {
+          current_password: 'Incorrecta1',
+          first_name: 'Anita',
+        }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(usersService.update).not.toHaveBeenCalled();
+    });
+
+    it('actualiza datos personales sin cerrar sesiones', async () => {
+      const result = await service.updateProfile(7, 33, {
+        current_password: 'Correcta123',
+        first_name: 'Anita',
+        phone: '8711234567',
+      });
+
+      expect(usersService.update).toHaveBeenCalledWith(7, {
+        first_name: 'Anita',
+        phone: '8711234567',
+      });
+      expect(sessions.revokeAll).not.toHaveBeenCalled();
+      expect(result.password_changed).toBe(false);
+    });
+
+    it('cambia la contraseña y cierra las demás sesiones', async () => {
+      const result = await service.updateProfile(7, 33, {
+        current_password: 'Correcta123',
+        new_password: 'Nueva1234',
+      });
+
+      expect(usersService.update).toHaveBeenCalledWith(7, {
+        password: 'Nueva1234',
+      });
+      expect(sessions.revokeAll).toHaveBeenCalledWith(7, 33);
+      expect(result).toMatchObject({
+        password_changed: true,
+        sessions_closed: 2,
+      });
+    });
+
+    it('rechaza una contraseña nueva igual a la actual', async () => {
+      await expect(
+        service.updateProfile(7, 33, {
+          current_password: 'Correcta123',
+          new_password: 'Correcta123',
+        }),
+      ).rejects.toThrow('different');
+    });
   });
 });

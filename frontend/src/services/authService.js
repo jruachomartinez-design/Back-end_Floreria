@@ -122,3 +122,9 @@ export function guardarPreguntaSecreta({ question, answer, current_password }) {
     body: JSON.stringify({ question, answer, current_password }),
   })
 }
+
+// Edita el perfil propio (RF-USER-12) y opcionalmente la contraseña (RF-USER-14).
+// Requiere { current_password } y los campos a cambiar.
+export function actualizarMiPerfil(datos) {
+  return api('/auth/me', { method: 'PATCH', body: JSON.stringify(datos) })
+}

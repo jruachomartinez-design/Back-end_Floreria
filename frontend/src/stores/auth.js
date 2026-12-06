@@ -34,6 +34,12 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  // Refresca los datos del usuario (p. ej. después de editar el perfil) sin tocar los tokens.
+  function actualizarUsuario(datosUsuario) {
+    usuario.value = datosUsuario
+    localStorage.setItem('usuario', JSON.stringify(datosUsuario))
+  }
+
   function cerrarSesion() {
     token.value = null
     usuario.value = null
@@ -51,6 +57,7 @@ export const useAuthStore = defineStore('auth', () => {
     estaLogueado,
     esAdmin,
     guardarSesion,
+    actualizarUsuario,
     cerrarSesion,
   }
 })
