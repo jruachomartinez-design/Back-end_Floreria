@@ -3,6 +3,7 @@
 // los estados son los que acepta el back: reserved, paid, fulfilled
 import { computed, onMounted, reactive, ref } from 'vue'
 import { obtenerPedidos, totalPedido } from '@/services/pedidosService'
+import { diaLocalISO, formatearFechaEntrega } from '@/utils/fechas'
 
 const estados = { reserved: 'Apartado', paid: 'Pagado', fulfilled: 'Entregado' }
 const filtros = reactive({ estado: '', fecha: 'todas', busqueda: '' })
@@ -10,12 +11,12 @@ const pedidos = ref([])
 const cargando = ref(true)
 const error = ref('')
 
-const diaISO = (fecha) => new Date(fecha).toISOString().slice(0, 10)
+const diaISO = (fecha) => diaLocalISO(fecha)
 const hoy = diaISO(new Date())
 const manana = diaISO(new Date(Date.now() + 86_400_000))
 
 const formatoFecha = (fecha) =>
-  new Date(fecha).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' })
+  formatearFechaEntrega(fecha, { day: '2-digit', month: 'short', year: 'numeric' })
 
 const resumenProductos = (p) =>
   (p.order_items ?? []).map((i) => `${i.quantity} × ${i.product?.name ?? 'Producto'}`).join(', ') ||
@@ -24,7 +25,7 @@ const resumenProductos = (p) =>
 const pedidosFiltrados = computed(() => {
   const texto = filtros.busqueda.trim().toLowerCase()
   return pedidos.value.filter((p) => {
-    const dia = diaISO(p.order_date)
+    const dia = String(p.order_date).slice(0, 10)
     const cliente = `${p.user?.first_name ?? ''} ${p.user?.last_name ?? ''} ${p.user?.email ?? ''}`
     return (
       (!filtros.estado || p.status === filtros.estado) &&
