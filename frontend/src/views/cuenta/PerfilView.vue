@@ -6,6 +6,12 @@ import { api } from '@/services/api'
 import { obtenerFavoritosDeUsuario } from '@/services/favoritosService'
 import { obtenerPedidosDeUsuario } from '@/services/pedidosService'
 import DireccionesCliente from '@/components/DireccionesCliente.vue'
+import SeguridadCuenta from '@/components/SeguridadCuenta.vue'
+import {
+  obtenerSesiones,
+  cerrarSesionRemota,
+  cerrarOtrasSesiones,
+} from '@/services/authService'
 
 import flowerShopLogo from '@/assets/imagenes/flower-shop-logo.png'
 import imagenRespaldo from '@/assets/imagenes/imagenes-CatalogoVista/bouquet-rosas-red-naomi.jpg'
@@ -57,6 +63,66 @@ const entregasActivasCount = ref(0)
 const totalPedidos = ref(0)
 const cargandoDatos = ref(false)
 
+// ---------- Multisesión: dispositivos con sesión abierta ----------
+const sesiones = ref([])
+const errorSesiones = ref('')
+
+function describirDispositivo(userAgent = '') {
+  const ua = userAgent || ''
+  const navegador = /Edg\//.test(ua)
+    ? 'Edge'
+    : /Chrome\//.test(ua)
+      ? 'Chrome'
+      : /Firefox\//.test(ua)
+        ? 'Firefox'
+        : /Safari\//.test(ua)
+          ? 'Safari'
+          : 'Navegador'
+  const sistema = /iPhone|iPad/.test(ua)
+    ? 'iPhone/iPad'
+    : /Android/.test(ua)
+      ? 'Android'
+      : /Mac OS X/.test(ua)
+        ? 'Mac'
+        : /Windows/.test(ua)
+          ? 'Windows'
+          : /Linux/.test(ua)
+            ? 'Linux'
+            : 'otro dispositivo'
+  return `${navegador} en ${sistema}`
+}
+
+const formatoFechaSesion = (fecha) =>
+  new Date(fecha).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
+
+async function cargarSesiones() {
+  errorSesiones.value = ''
+  try {
+    sesiones.value = await obtenerSesiones()
+  } catch (err) {
+    errorSesiones.value = err.message || 'No se pudieron cargar tus sesiones.'
+  }
+}
+
+async function cerrarSesionDispositivo(sesion) {
+  try {
+    await cerrarSesionRemota(sesion.id)
+    await cargarSesiones()
+  } catch (err) {
+    errorSesiones.value = err.message || 'No se pudo cerrar la sesión.'
+  }
+}
+
+async function cerrarDemasSesiones() {
+  if (!confirm('¿Cerrar la sesión en todos tus otros dispositivos?')) return
+  try {
+    await cerrarOtrasSesiones()
+    await cargarSesiones()
+  } catch (err) {
+    errorSesiones.value = err.message || 'No se pudieron cerrar las sesiones.'
+  }
+}
+
 const entregasActivasLabel = computed(() =>
   entregasActivasCount.value === 1
     ? '1 en proceso'
@@ -93,6 +159,7 @@ onMounted(async () => {
   if (!auth.estaLogueado || !auth.userId) return
 
   cargandoDatos.value = true
+  cargarSesiones()
   try {
     const [resFavs, resPedidos] = await Promise.allSettled([
       obtenerFavoritosDeUsuario(auth.userId),
@@ -578,6 +645,9 @@ onBeforeUnmount(() => {
           </section>
 
           <!-- Tarjeta Sesión Activa -->
+          <!-- MFA y pregunta secreta -->
+          <SeguridadCuenta v-if="auth.estaLogueado" />
+
           <section class="profile-card session-card">
             <div class="card-section-header">
               <span class="card-icon-box" aria-hidden="true">
@@ -588,12 +658,14 @@ onBeforeUnmount(() => {
               </span>
 
               <div>
-                <h2 class="card-section-title">Sesión Activa</h2>
-                <p class="card-section-subtitle">Dispositivo conectado en este momento</p>
+                <h2 class="card-section-title">Sesiones activas</h2>
+                <p class="card-section-subtitle">Dispositivos con tu cuenta abierta</p>
               </div>
             </div>
 
-            <div class="device-box">
+            <p v-if="errorSesiones" class="mensaje-error" role="alert">{{ errorSesiones }}</p>
+
+            <div v-for="sesion in sesiones" :key="sesion.id" class="device-box">
               <span class="device-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
                   <rect x="4" y="5.5" width="16" height="10.5" rx="1.5" />
@@ -603,18 +675,39 @@ onBeforeUnmount(() => {
 
               <div class="device-info">
                 <div class="device-title-row">
-                  <strong class="device-name">Navegador actual</strong>
-                  <span class="device-badge">ACTUAL</span>
+                  <strong class="device-name">{{ describirDispositivo(sesion.user_agent) }}</strong>
+                  <span v-if="sesion.current" class="device-badge">ACTUAL</span>
                 </div>
 
-                <p class="device-location">{{ correo || 'Sesión de cliente' }}</p>
+                <p class="device-location">
+                  Inicio: {{ formatoFechaSesion(sesion.created_at) }}
+                  <template v-if="sesion.ip_address"> · IP {{ sesion.ip_address }}</template>
+                </p>
 
                 <p class="device-meta">
                   <span class="device-online-dot" aria-hidden="true"></span>
-                  <span>Sesión autenticada con JWT</span>
+                  <span>Última actividad: {{ formatoFechaSesion(sesion.last_used_at) }}</span>
                 </p>
+
+                <button
+                  v-if="!sesion.current"
+                  type="button"
+                  class="device-close-btn"
+                  @click="cerrarSesionDispositivo(sesion)"
+                >
+                  Cerrar esta sesión
+                </button>
               </div>
             </div>
+
+            <button
+              v-if="sesiones.length > 1"
+              type="button"
+              class="device-close-btn"
+              @click="cerrarDemasSesiones"
+            >
+              Cerrar sesión en los demás dispositivos ({{ sesiones.length - 1 }})
+            </button>
 
             <button type="button" class="logout-btn" @click="salir">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
@@ -1308,6 +1401,18 @@ onBeforeUnmount(() => {
 }
 
 /* Sesión activa */
+.device-close-btn {
+  margin-top: 0.5rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #8c2a1f;
+  font: inherit;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .device-box {
   display: flex;
   align-items: flex-start;

@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 
 import { getDatabaseOptions } from './database/database.config';
 import { RolesModule } from './roles/roles.module';
@@ -23,6 +25,10 @@ import { AppService } from './app.service';
       envFilePath: '.env',
     }),
 
+    // Límite general: 100 peticiones por minuto por IP (OWASP API4: consumo de recursos).
+    // Los endpoints de autenticación tienen un límite más estricto con @Throttle.
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
+
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       useFactory: () => getDatabaseOptions(),
@@ -39,6 +45,6 @@ import { AppService } from './app.service';
     AuthModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

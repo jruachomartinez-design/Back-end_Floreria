@@ -150,11 +150,23 @@ export class UsersService {
     return { id, deleted: true };
   }
 
-  async updateRefreshTokenHash(
+  /** Actualiza campos de seguridad (MFA, recuperación, contraseña ya hasheada). */
+  async updateSecurity(
     userId: number,
-    hash: string | null,
+    changes: Partial<
+      Pick<
+        User,
+        | 'password_hash'
+        | 'mfa_enabled'
+        | 'mfa_secret'
+        | 'security_question'
+        | 'security_answer_hash'
+        | 'password_reset_token_hash'
+        | 'password_reset_expires_at'
+      >
+    >,
   ): Promise<void> {
-    await this.users.update(userId, { refresh_token_hash: hash });
+    await this.users.update(userId, changes);
   }
 
   private requiredText(value: unknown, field: string): string {

@@ -108,6 +108,20 @@
     - [8. Archivos de configuración del proyecto](#8-archivos-de-configuración-del-proyecto)
     - [9. Procedimiento para levantar el entorno desde cero](#9-procedimiento-para-levantar-el-entorno-desde-cero)
     - [10. Verificación rápida del entorno](#10-verificación-rápida-del-entorno)
+- **[Unidad 3](#unidad-3)**
+  - [1. Alineación con el MVP](#1-alineación-con-el-mvp)
+  - [2. Implementación: frontend, backend, integración y base de datos](#2-implementación-frontend-backend-integración-y-base-de-datos)
+  - [3. Patrones de diseño](#3-patrones-de-diseño)
+  - [4. Autenticación: usuario, contraseña, JWT y MFA](#4-autenticación-usuario-contraseña-jwt-y-mfa)
+  - [5. Multisesión](#5-multisesión)
+  - [6. Recuperación de contraseña](#6-recuperación-de-contraseña)
+  - [7. Rutas protegidas del backend](#7-rutas-protegidas-del-backend)
+  - [8. Prácticas de seguridad (OWASP Top 10 2021)](#8-prácticas-de-seguridad-owasp-top-10-2021)
+  - [9. Control de versiones y políticas de Pull Request](#9-control-de-versiones-y-políticas-de-pull-request)
+  - [10. Ejecución reproducible](#10-ejecución-reproducible)
+  - [11. Metodología Scrum y análisis de riesgos por sprint](#11-metodología-scrum-y-análisis-de-riesgos-por-sprint)
+  - [12. Diferencias con las Unidades 1 y 2](#12-diferencias-con-las-unidades-1-y-2)
+  - [13. Pendientes fuera del MVP](#13-pendientes-fuera-del-mvp)
 
 ---
 
@@ -3093,3 +3107,277 @@ Después del despliegue se repite la verificación en el entorno publicado: aute
 
 # Unidad 3
 
+Esta unidad documenta el incremento construido: el MVP funcional de punta a punta (frontend, backend y base de datos integrados), el endurecimiento de seguridad (MFA, multisesión, recuperación de contraseña y rutas protegidas), las políticas de integración del repositorio y el seguimiento Scrum con análisis de riesgos por sprint. Al final se listan las diferencias con lo declarado en las Unidades 1 y 2 y su justificación.
+
+## 1. Alineación con el MVP
+
+El MVP priorizado en la Unidad 1 queda implementado y conectado al backend real. La tabla actualiza el estado de cada requerimiento funcional (en la Unidad 1 todos aparecen como *Propuesto*).
+
+### 1.1. Cliente (RF-USER)
+
+| RF | Requerimiento | Estado | Dónde se implementa |
+| --- | --- | --- | --- |
+| RF-USER-01 | Crear cuenta | Implementado | `RegistroView` → `POST /auth/signup` |
+| RF-USER-02 | Buscar productos | Implementado | `FloresView` (búsqueda sin acentos, `?q=`) |
+| RF-USER-03 | Detalle de producto | Implementado | `DetalleFlorView` → `GET /products/:id` |
+| RF-USER-04 a 09 | Carrito: agregar, eliminar, deshacer, vaciar, aumentar y disminuir | Implementado | Store `carrito.js` (Pinia, persistido en `localStorage`) |
+| RF-USER-10 | Realizar compra | Implementado | `CompraEntregaView` → `CompraPagoView` → `POST /orders` y `POST /order-items` (el servidor fija precios y descuenta stock) |
+| RF-USER-11 | Favoritos | Implementado | `FavoritosView` → `/product-favorites` |
+| RF-USER-12 | Editar datos personales | Pendiente (fuera del MVP) | — |
+| RF-USER-13 | Direcciones de entrega | Implementado | `DireccionesCliente.vue` en el perfil |
+| RF-USER-14 | Cambiar credenciales | Parcial | Cambio de contraseña mediante recuperación; MFA y pregunta secreta desde el perfil |
+| RF-USER-15 | Iniciar sesión | Implementado | `IniciarSesionView`, con segundo paso MFA |
+| RF-USER-16 | Pago con pasarela | Simulado | Formulario de tarjeta sin cobro; ver [diferencias](#12-diferencias-con-las-unidades-1-y-2) |
+| RF-USER-17 | Cerrar sesión | Implementado | `POST /auth/logout` revoca la sesión en el servidor |
+| RF-USER-18 | Confirmación del pedido | Parcial | `CompraConfirmacionView` en pantalla; el correo de confirmación queda pendiente |
+| RF-USER-19 | Restablecer contraseña | Implementado | Correo y pregunta secreta ([sección 6](#6-recuperación-de-contraseña)) |
+
+### 1.2. Administrador (RF-ADMIN)
+
+| RF | Requerimiento | Estado | Dónde se implementa |
+| --- | --- | --- | --- |
+| RF-ADMIN-01 / 02 | Iniciar y cerrar sesión en el panel | Implementado | `AdminIniciarSesionView` (solo rol `admin`, con MFA), `AdminLayout` |
+| RF-ADMIN-03 a 07 | Consultar, crear, editar, eliminar (soft delete) y gestionar stock | Implementado | `AdminProductosView` |
+| RF-ADMIN-08 / 09 | Lista y detalle de pedidos | Implementado | `AdminPedidosView`, `AdminPedidoDetalleView` |
+| RF-ADMIN-10 | Notificación de pedidos nuevos | Pendiente (fuera del MVP) | — |
+| RF-ADMIN-11 | Marcar pedido como atendido y contactar | Implementado | Cambio de estado y enlace `wa.me` en el detalle |
+| RF-ADMIN-12 | Restaurar producto eliminado | Implementado | `AdminProductosView` (filtro de eliminados) |
+| RF-ADMIN-13 | CRUD de categorías | Implementado | `AdminCategoriasView` (409 si la categoría tiene productos) |
+| RF-ADMIN-14 | Panel de resumen | Implementado | `AdminPanelView` |
+| RF-ADMIN-15 | Restablecer contraseña | Implementado | Mismo flujo que RF-USER-19 |
+
+## 2. Implementación: frontend, backend, integración y base de datos
+
+| Capa | Tecnología | Organización |
+| --- | --- | --- |
+| Frontend | Vue 3, Vite, Pinia, Vue Router | `frontend/src/views` (cliente, cuenta, admin), `services/` (un servicio por recurso), `stores/` (sesión y carrito), `layouts/` (cliente y admin) |
+| Backend | NestJS 11, TypeORM, class-validator | Un módulo por recurso (`users`, `products`, `categories`, `orders`, `order_items`, `addresses`, `customer_addresses`, `product_favorites`, `roles`, `auth`), cada uno con controlador, servicio, DTOs y entidad |
+| Base de datos | PostgreSQL (Aiven, conexión SSL) | Esquema versionado con 6 migraciones en `src/database/migrations` |
+| Pruebas | Jest | 23 suites y 61 pruebas unitarias; se ejecutan en CI en cada PR |
+
+**Integración.** Toda llamada del frontend pasa por `frontend/src/services/api.js`, que agrega el token, normaliza los errores del backend y, ante un 401, renueva la sesión con el refresh token una sola vez (las peticiones simultáneas comparten la misma renovación) antes de reintentar. Si la renovación falla, cierra la sesión local.
+
+**Base de datos.** Las migraciones de esta unidad son aditivas: `1796600000000-AddSessionsMfaRecovery` crea la tabla `user_sessions` y agrega a `users` las columnas de MFA, pregunta secreta y token de recuperación, sin modificar ni borrar datos existentes. Los borrados con dependencias (por ejemplo, una categoría con productos) responden **409 Conflict** en lugar de un error 500.
+
+## 3. Patrones de diseño
+
+| Patrón | Dónde | Justificación |
+| --- | --- | --- |
+| **Repository** | Servicios de NestJS con `@InjectRepository` (TypeORM) | Separa la lógica de negocio del acceso a datos. Los servicios no escriben SQL y en las pruebas el repositorio se reemplaza por un *mock* (`src/testing/mock-repository.ts`) sin tocar la base. |
+| **Inyección de dependencias (con instancias Singleton)** | Contenedor de NestJS: `AuthService`, `SessionsService`, `MfaService`, `MailService` | Cada servicio se instancia una vez y se inyecta donde se necesita. Esto permite sustituir dependencias en pruebas (por ejemplo, el correo) y evita estado duplicado. |
+| **Chain of Responsibility / Decorator** | Guards (`JwtAuthGuard`, `RolesGuard`, `ThrottlerGuard`) y decoradores (`@Roles`, `@CurrentUser`, `@Throttle`, `@IsStrongPassword`) | La seguridad se declara sobre cada ruta en lugar de repetirse dentro de cada método. Cada guard decide si la petición continúa al siguiente eslabón; así una ruta nueva no puede "olvidar" validar el token. |
+| **DTO (Data Transfer Object)** | `src/*/dto` con class-validator; `@Exclude` en la entidad `User` | Define qué datos entran y salen. Lo que no está en el DTO se rechaza, y los hashes nunca se serializan en una respuesta. |
+| **Strategy** | `MailService`: SMTP real o registro en log según la configuración | El flujo de recuperación no cambia entre desarrollo y producción; solo cambia la estrategia de envío. |
+| **Facade** | `frontend/src/services/*.js` sobre `api.js` | Las vistas llaman `obtenerSesiones()` o `crearPedido()` sin conocer URLs, cabeceras ni la renovación de tokens. |
+| **Observer (store reactivo)** | Pinia (`auth.js`, `carrito.js`) | La barra de navegación, el carrito y el perfil reaccionan al mismo estado sin pasarse datos manualmente. |
+
+## 4. Autenticación: usuario, contraseña, JWT y MFA
+
+1. **Usuario y contraseña.** Las contraseñas se guardan con bcrypt (costo 12). La política es de 8 a 72 caracteres, con al menos una mayúscula y un número, y se valida en el backend (`@IsStrongPassword`) y en el formulario.
+2. **JWT.** El login emite un *access token* de 15 minutos y un *refresh token* de 7 días, firmados con secretos distintos de al menos 32 caracteres (el servidor no arranca si faltan). Ambos llevan el id de la sesión (`sid`).
+3. **MFA (TOTP, RFC 6238).** Desde el perfil, el usuario escanea un QR con Google Authenticator, Microsoft Authenticator o Authy y confirma con un código. A partir de ahí:
+   - El login con contraseña correcta **no entrega tokens**: responde `{ mfa_required, mfa_token }`. El `mfa_token` dura 5 minutos y el guard lo rechaza como token de acceso.
+   - `POST /auth/mfa/verify` con el código de 6 dígitos completa el inicio de sesión.
+   - El secreto TOTP se guarda **cifrado con AES-256-GCM**, y desactivar MFA exige un código vigente.
+
+## 5. Multisesión
+
+Cada inicio de sesión crea una fila en `user_sessions` con el hash del refresh token, el navegador, la IP, la última actividad y la expiración.
+
+| Acción | Endpoint | Efecto |
+| --- | --- | --- |
+| Listar sesiones | `GET /auth/sessions` | Dispositivos activos, con la sesión actual marcada |
+| Cerrar una sesión | `DELETE /auth/sessions/:id` | Revoca esa sesión |
+| Cerrar las demás | `DELETE /auth/sessions` | Revoca todas excepto la actual |
+
+El cierre remoto es **inmediato**: `JwtAuthGuard` comprueba en cada petición que la sesión del token siga activa, así que no hay que esperar a que venza el access token. Además, el refresh token **rota** en cada uso, y si alguien reutiliza uno ya rotado (señal de robo) se revoca la sesión completa. En el frontend, la tarjeta "Sesiones activas" del perfil muestra cada dispositivo con botones para cerrarlo.
+
+## 6. Recuperación de contraseña
+
+| Método | Flujo | Controles de seguridad |
+| --- | --- | --- |
+| **Correo electrónico** | `POST /auth/password/forgot` envía un enlace a `/restablecer-contrasena?token=…`; `POST /auth/password/reset` fija la nueva contraseña | Token aleatorio de 32 bytes, guardado como hash SHA-256, de un solo uso y con vigencia de 30 minutos. La respuesta es idéntica exista o no el correo, para evitar enumeración de cuentas. |
+| **Pregunta secreta** | Se configura en el perfil confirmando la contraseña actual; `POST /auth/password/question` y `POST /auth/password/reset-with-answer` | La respuesta se normaliza (sin acentos ni mayúsculas) y se guarda con bcrypt. |
+
+En ambos métodos, al cambiar la contraseña **se cierran todas las sesiones** del usuario, y las rutas tienen un límite de 5 intentos por minuto. Si `SMTP_HOST` no está configurado, el enlace se imprime en el log del servidor para poder probar el flujo en desarrollo.
+
+**Métodos no implementados: SMS y llamada.** Requieren un proveedor de telefonía de pago (por ejemplo, Twilio) con número y saldo, lo que contradice la limitación de presupuesto de la Unidad 1 para un prototipo académico sin cliente real. La arquitectura lo admite sin cambios de fondo: bastaría con una nueva estrategia de envío junto a `MailService` que reutilice el mismo token de un solo uso.
+
+## 7. Rutas protegidas del backend
+
+Por defecto toda ruta que modifica datos exige JWT. El rol `admin` se valida con `RolesGuard`, y los recursos de un cliente (pedidos, direcciones, favoritos) se filtran por el usuario del token: un recurso ajeno responde 404, para no revelar que existe.
+
+| Recurso | Público | Cliente autenticado (solo lo propio) | Solo admin |
+| --- | --- | --- | --- |
+| `/auth` | `signup`, `login`, `mfa/verify`, `refresh`, `password/*` | `me`, `logout`, `sessions`, `mfa/setup`, `mfa/enable`, `mfa/disable`, `security-question` | — |
+| `/products` | `GET` | — | `POST`, `PATCH`, `PATCH :id/availability`, `DELETE` |
+| `/categories` | `GET` | — | `POST`, `PATCH`, `DELETE` |
+| `/orders` | — | `POST` (solo estados *apartado* o *pagado*), `GET` | `PATCH`, `DELETE`, todos los pedidos |
+| `/order-items` | — | `POST` (precio fijado por el servidor), `GET` | `PATCH`, `DELETE` |
+| `/customer-addresses`, `/product-favorites` | — | CRUD de lo propio | Todo |
+| `/addresses` | — | `POST` (idempotente) | `GET`, `PATCH`, `DELETE` |
+| `/users`, `/roles` | — | — | CRUD completo |
+
+## 8. Prácticas de seguridad (OWASP Top 10 2021)
+
+| Riesgo OWASP | Medidas aplicadas |
+| --- | --- |
+| A01 Control de acceso roto | Guards por ruta, roles, filtro por dueño y 404 en recursos ajenos; el cliente no puede fijar `userId`, precios ni estados restringidos |
+| A02 Fallas criptográficas | bcrypt para contraseñas y respuestas; SHA-256 para refresh y reset tokens; AES-256-GCM para secretos TOTP; SSL hacia la base de datos |
+| A03 Inyección | Consultas parametrizadas de TypeORM; `ValidationPipe` global con `whitelist` (descarta campos no declarados en el DTO) |
+| A04 Diseño inseguro | Respuestas genéricas en recuperación; tokens de un solo uso con expiración; cierre de sesiones al cambiar la contraseña |
+| A05 Configuración insegura | `helmet` (CSP, HSTS, `X-Frame-Options`, `nosniff`); CORS restringido a `FRONTEND_URL`; secretos solo en `.env` |
+| A07 Fallas de identificación y autenticación | MFA, política de contraseña, rate limiting (100/min global, 5/min en auth), rotación de refresh token con detección de reutilización |
+| A08 Integridad de software y datos | CI con `pnpm install --frozen-lockfile` y `npm ci`; PR obligatorio con plantilla |
+| A09 Registro y monitoreo | Parcial: los errores no controlados responden un 500 genérico sin detalles internos y se registran en la consola del servidor; no hay monitoreo centralizado (pendiente para el despliegue) |
+
+## 9. Control de versiones y políticas de Pull Request
+
+- **Flujo real.** Ramas `feat/*` y `fix/*` creadas desde `main` e integradas por Pull Request. Hasta el 6 de diciembre de 2026 el repositorio suma 18 PRs fusionados (#34 a #53), con historial en Conventional Commits.
+- **Plantilla de PR** (`.github/pull_request_template.md`): descripción, issue vinculado (`Closes #n`), tipo de cambio, cómo se probó y una lista de verificación basada en el *criterio general de terminado* de la Unidad 1 (compila, pruebas pasan, sin secretos, documentación actualizada).
+- **Integración continua** (`.github/workflows/ci.yml`): en cada PR hacia `main` se compila el backend, se ejecutan sus pruebas unitarias y se compila el frontend. Un PR en rojo no debe fusionarse.
+- **Protección de `main`.** Configuración solicitada al dueño del repositorio, que es quien puede activarla: *Settings → Branches → Require a pull request (1 approval)* y *Require status checks (CI)*.
+- **Lección aprendida.** Los 18 PRs anteriores se fusionaron sin una aprobación registrada en GitHub, porque la revisión se hacía en clase. La plantilla, el CI y la protección de rama formalizan esa revisión a partir de esta unidad.
+
+## 10. Ejecución reproducible
+
+Requisitos: Node.js 22, pnpm 10 y PostgreSQL 14 o superior (local, o la instancia del equipo en Aiven).
+
+```bash
+# Backend
+cp .env.example .env          # completa DB_*, JWT_SECRET y JWT_REFRESH_SECRET (≥ 32 caracteres)
+pnpm install
+pnpm typeorm migration:run -d src/database/data-source.ts
+pnpm seed:admin               # usa ADMIN_EMAIL y ADMIN_PASSWORD del .env
+pnpm start:dev                # http://localhost:3000
+
+# Frontend
+cd frontend
+cp .env.example .env          # VITE_API_URL=http://localhost:3000
+npm install
+npm run dev                   # http://localhost:5173
+
+# Pruebas
+pnpm test                     # backend
+cd frontend && npm run build  # verificación de compilación del frontend
+```
+
+Para generar un secreto: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`. El `.env` está en `.gitignore` y el repositorio no contiene credenciales; la única referencia es `.env.example`, con valores vacíos.
+
+| Variable | Obligatoria | Uso |
+| --- | --- | --- |
+| `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME` | Sí | Conexión a PostgreSQL |
+| `DB_SSL`, `DB_CA_CERT` | Solo con Aiven | SSL y certificado de la CA (`certs/ca.crt`, no versionado) |
+| `JWT_SECRET`, `JWT_REFRESH_SECRET` | Sí | Firma de access y refresh tokens (≥ 32 caracteres, distintos) |
+| `JWT_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN` | No | `15m` y `7d` por defecto |
+| `FRONTEND_URL` | Sí | CORS y enlace del correo de recuperación |
+| `MFA_ENCRYPTION_KEY` | No | Llave del cifrado de secretos TOTP; si falta, se deriva de `JWT_SECRET` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | No | Envío real del correo de recuperación (por ejemplo, Gmail con contraseña de aplicación) |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Solo para `seed:admin` | Cuenta de administrador inicial |
+| `VITE_API_URL` (frontend) | Sí | URL del backend |
+
+## 11. Metodología Scrum y análisis de riesgos por sprint
+
+### 11.1. Cómo se aplicó Scrum
+
+Los roles definidos en la Unidad 1 se mantuvieron: Sergio Ortiz como Scrum Master y líder técnico, Luis Astorga como Product Owner y Developer, y Ariel Ruacho y Yuridia Reyes como Developers con enfoque en diseño UI/UX. La práctica se adaptó al calendario académico:
+
+| Evento | Cómo se llevó a cabo |
+| --- | --- |
+| **Sprint Planning** | En las sesiones de clase (lunes y viernes) se elegían los issues del sprint y se asignaban responsables en GitHub. |
+| **Daily Scrum** | No hubo reunión diaria formal. El seguimiento diario se hizo de forma asíncrona en el grupo de WhatsApp del equipo: avances, bloqueos, bugs encontrados y pendientes. |
+| **Sprint Review** | La retroalimentación del docente y del equipo se recibía en clase sobre el incremento presentado; el trabajo de corrección se hacía en casa. |
+| **Sprint Retrospective** | Informal, en clase y por el grupo. Las decisiones resultantes se reflejan en los cambios de proceso de cada sprint (por ejemplo, abandonar la rama `develop` y, en esta unidad, formalizar la revisión con plantilla y CI). |
+| **Artefactos** | Product Backlog y Sprint Backlog como issues de GitHub (37 issues, #1 a #37). La documentación se redactó en conjunto en Google Drive o se enviaba por partes al grupo, y se integró al README. |
+| **Definition of Done** | El *criterio general de terminado* de la Unidad 1, ahora reflejado como lista de verificación en la plantilla de PR y comprobado automáticamente en parte por el CI. |
+
+### 11.2. Sprints según los issues de GitHub
+
+Las fechas se toman de la creación y cierre de los issues y de la fusión de los PRs.
+
+| Sprint | Periodo (2026) | Objetivo | Issues / PRs | Resultado |
+| --- | --- | --- | --- | --- |
+| 1 | 20 – 21 sep | Análisis inicial del problema | #1, #2 | Cerrados |
+| 2 | 21 sep – 12 nov | Requerimientos, MVP y diseño conceptual y visual (Unidades 1 y 2) | #3 a #9 | Cerrados el 12 nov |
+| 3 | 12 – 21 nov | Repositorio, entorno, base de datos, entidades, registro, autenticación y carrito en backend | #10 a #12, #14, #15, #17, #19, #22 a #24; PR #34 | Cerrados entre el 13 y el 21 nov |
+| 4 | 22 – 29 nov | Productos, login, refresh token, módulo admin y arranque del frontend | #16, #18, #20, #21; PRs #36, #38 a #40 | Cerrados entre el 28 y el 29 nov; #35 y #37 (vistas) pasan al siguiente sprint |
+| 5 | 30 nov – 6 dic | Vistas del cliente conectadas al backend | PRs #41 a #53 | 13 PRs fusionados |
+| 6 | 6 dic – entrega | Unidad 3: panel admin conectado, seguridad (MFA, multisesión, recuperación), rutas protegidas, CI y documentación | Cierra #13, #25 a #33, #35, #37 | En revisión |
+
+### 11.3. Análisis de riesgos por sprint
+
+Se usa la misma escala de la Unidad 1: impacto y probabilidad del 1 al 5, con riesgo = impacto × probabilidad (Bajo 1-6, Medio 8-12, Alto 15-25).
+
+**Sprint 1 – Análisis**
+
+| Riesgo | I | P | R | Mitigación |
+| --- | --- | --- | --- | --- |
+| Errores en el análisis del negocio | 5 | 2 | 10 | Problemática basada en el negocio real; MVP acotado a lo indispensable |
+| Falta de realismo en el cronograma | 3 | 3 | 9 | Priorizar el MVP y dejar funciones secundarias fuera del alcance |
+
+**Sprint 2 – Requerimientos y diseño**
+
+| Riesgo | I | P | R | Mitigación |
+| --- | --- | --- | --- | --- |
+| Demasiados cambios imprevistos en requerimientos | 3 | 2 | 6 | Requerimientos con criterios de aceptación y prototipo en Figma antes de programar |
+| Falta o errores en la documentación | 4 | 2 | 8 | Redacción conjunta en Google Drive y revisión en clase |
+| Sprint largo (siete semanas) sin incremento ejecutable | 3 | 3 | 9 | Se materializó: el desarrollo arrancó hasta noviembre. Se compensó con sprints cortos a partir del sprint 3 |
+
+**Sprint 3 – Backend base**
+
+| Riesgo | I | P | R | Mitigación |
+| --- | --- | --- | --- | --- |
+| Retraso por aprender NestJS y TypeORM | 2 | 3 | 6 | Trabajo en pares en los issues base (#11, #12, #14) |
+| Esquema de base de datos inconsistente entre integrantes | 4 | 3 | 12 | Base compartida en Aiven y esquema versionado con migraciones |
+| Secretos expuestos en el repositorio | 5 | 2 | 10 | `.env` en `.gitignore` y conexión SSL con certificado no versionado |
+
+**Sprint 4 – Productos, autenticación y arranque del frontend**
+
+| Riesgo | I | P | R | Mitigación |
+| --- | --- | --- | --- | --- |
+| Conflictos de integración entre backend y frontend | 4 | 3 | 12 | Frontend en `frontend/` del mismo repositorio; contratos de API definidos por los DTOs |
+| Errores en la priorización de tareas | 2 | 3 | 6 | Las vistas (#35, #37) se movieron al sprint 5 para cerrar primero la API |
+| Expiración del token durante el uso | 3 | 3 | 9 | Refresh token (#20) |
+
+**Sprint 5 – Integración de vistas**
+
+| Riesgo | I | P | R | Mitigación |
+| --- | --- | --- | --- | --- |
+| Integración concentrada al final (13 PRs en tres días) | 4 | 4 | 16 | Se materializó: hubo conflictos de *merge* (PR #53). Se resolvieron conservando las vistas conectadas al backend |
+| Fusiones sin revisión registrada | 4 | 3 | 12 | Se materializó; se corrige en el sprint 6 con plantilla de PR, CI y protección de rama |
+| Rutas del backend sin protección | 5 | 3 | 15 | Detectado en la revisión del sprint 6 y corregido con guards y filtro por dueño |
+
+**Sprint 6 – Seguridad y cierre**
+
+| Riesgo | I | P | R | Mitigación |
+| --- | --- | --- | --- | --- |
+| Migración que rompa la base compartida | 5 | 2 | 10 | Migración solo aditiva y probada de punta a punta antes de integrarla |
+| Sesiones existentes invalidadas por el nuevo formato de token | 2 | 5 | 10 | Aviso al equipo: basta con volver a iniciar sesión una vez |
+| Recuperación por SMS o llamada sin presupuesto | 3 | 5 | 15 | Se aceptan correo y pregunta secreta; diseño extensible documentado en la sección 6 |
+| Poco tiempo para pruebas antes de la entrega | 4 | 3 | 12 | Pruebas unitarias en CI y pruebas de punta a punta contra la base real (MVP y seguridad) |
+
+## 12. Diferencias con las Unidades 1 y 2
+
+| Declarado | Realidad | Justificación |
+| --- | --- | --- |
+| Cronograma de 10 semanas del 11 oct al 20 dic de **2028** (Unidad 1) | Sprints de duración variable del 20 sep al 6 dic de **2026** (sección 11.2) | El año 2028 es un error de captura. Las fechas se ajustaron al calendario real del curso y a los tiempos de entrega de cada unidad. |
+| IDs `RF-CLI-*`, `RF-ADM-*` y `G-*` en el cronograma | IDs `RF-USER-*` y `RF-ADMIN-*` de la sección de requerimientos | Se usan los de la sección de requerimientos, que es la referencia normativa. |
+| Pago con Stripe en modo de prueba (RF-USER-16) | Formulario de tarjeta simulado; el pedido se registra como *pagado* sin cargo | Se priorizó cerrar el MVP y la seguridad. Stripe queda como primer pendiente; la Unidad 1 ya limitaba los pagos a modo de prueba. |
+| Correo de confirmación de pedido (RF-USER-18) y notificación al admin (RF-ADMIN-10) | Confirmación solo en pantalla; el admin consulta la lista de pedidos | La infraestructura de correo ya existe (`MailService`); falta conectarla a la creación del pedido. |
+| GitFlow con rama `develop` (Unidad 2, *Configuración del entorno*) y GitHub Flow (Unidad 2, *Workflow*) | GitHub Flow: `feat/*` y `fix/*` hacia `main`. `develop` solo se usó en el PR #34 | La Unidad 2 tenía dos estrategias distintas. Para un equipo de cuatro, GitHub Flow redujo pasos de integración. |
+| Etiquetas de versión al cierre de cada sprint | No se crearon etiquetas | Se recomienda etiquetar `v1.0.0` al fusionar esta unidad. |
+| Revisión y aprobación obligatoria en cada PR | Revisión en clase, sin aprobación registrada en GitHub | Corregido en esta unidad (sección 9). |
+| Variables `DB_USER`, `DB_SYNCHRONIZE`, `STRIPE_*`, `MAIL_*`, `WHATSAPP_NUMBER`, `VITE_API_BASE_URL`, `VITE_STRIPE_PUBLIC_KEY` | `DB_USERNAME`, `DB_SSL`, `DB_CA_CERT`, `JWT_REFRESH_*`, `MFA_ENCRYPTION_KEY`, `SMTP_*`, `ADMIN_*`, `VITE_API_URL` | La tabla vigente es la de la sección 10. La sincronización automática del esquema se sustituyó por migraciones. |
+| Base de datos local con `docker-compose.yml` | Instancia compartida de PostgreSQL en Aiven; el repositorio no incluye Docker | Una sola base para todo el equipo evitó esquemas divergentes. Para trabajo local basta un PostgreSQL propio y las migraciones. |
+| Despliegue del prototipo (semana 9 del cronograma) | Ejecución local reproducible (sección 10) | Queda pendiente; el despliegue no forma parte de los criterios de esta unidad. |
+| Filtro por color y estado de temporada de las flores (prototipo de la Unidad 2) | Filtros por categoría y rango de precio, búsqueda y orden por precio | El modelo de datos no incluye color ni temporada; se agregarían como columnas de `products` en una iteración posterior. |
+| Recuperación de contraseña "por correo" (RF-USER-19) | Correo **y** pregunta secreta, con MFA y multisesión adicionales | Se amplió para cumplir los requisitos de seguridad de la Unidad 3. |
+
+## 13. Pendientes fuera del MVP
+
+1. Pago real con Stripe en modo de prueba (RF-USER-16).
+2. Correo de confirmación del pedido (RF-USER-18).
+3. Notificación de pedidos nuevos al administrador (RF-ADMIN-10).
+4. Edición de datos personales y cambio de contraseña desde el perfil (RF-USER-12 y RF-USER-14).
+5. Recuperación por SMS y llamada si se cuenta con un proveedor de telefonía.
+6. Despliegue del prototipo y etiqueta de versión `v1.0.0`.

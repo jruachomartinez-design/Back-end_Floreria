@@ -1,10 +1,5 @@
-import {
-  IsEmail,
-  IsOptional,
-  IsString,
-  MaxLength,
-  MinLength,
-} from 'class-validator';
+import { IsEmail, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsStrongPassword } from '../../auth/dto/password-policy.decorator';
 
 export class CreateUserDto {
   @IsString()
@@ -29,8 +24,6 @@ export class CreateUserDto {
   @MaxLength(15)
   phone?: string;
 
-  @IsString()
-  @MinLength(8)
-  @MaxLength(72)
+  @IsStrongPassword()
   password!: string;
 }
