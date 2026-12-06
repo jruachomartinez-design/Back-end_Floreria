@@ -120,8 +120,6 @@
   - [9. Control de versiones y políticas de Pull Request](#9-control-de-versiones-y-políticas-de-pull-request)
   - [10. Ejecución reproducible](#10-ejecución-reproducible)
   - [11. Metodología Scrum y análisis de riesgos por sprint](#11-metodología-scrum-y-análisis-de-riesgos-por-sprint)
-  - [12. Diferencias con las Unidades 1 y 2](#12-diferencias-con-las-unidades-1-y-2)
-  - [13. Pendientes fuera del MVP](#13-pendientes-fuera-del-mvp)
 
 ---
 
@@ -3355,28 +3353,3 @@ Se usa la misma escala de la Unidad 1: impacto y probabilidad del 1 al 5, con ri
 | Sesiones existentes invalidadas por el nuevo formato de token | 2 | 5 | 10 | Aviso al equipo: basta con volver a iniciar sesión una vez |
 | Recuperación por SMS o llamada sin presupuesto | 3 | 5 | 15 | Se aceptan correo y pregunta secreta; diseño extensible documentado en la sección 6 |
 | Poco tiempo para pruebas antes de la entrega | 4 | 3 | 12 | Pruebas unitarias en CI y pruebas de punta a punta contra la base real (MVP y seguridad) |
-
-## 12. Diferencias con las Unidades 1 y 2
-
-| Declarado | Realidad | Justificación |
-| --- | --- | --- |
-| IDs `RF-CLI-*`, `RF-ADM-*` y `G-*` en el cronograma | IDs `RF-USER-*` y `RF-ADMIN-*` de la sección de requerimientos | Se usan los de la sección de requerimientos, que es la referencia normativa. |
-| Pago con Stripe en modo de prueba (RF-USER-16) | Formulario de tarjeta simulado; el pedido se registra como *pagado* sin cargo | Se priorizó cerrar el MVP y la seguridad. Stripe queda como primer pendiente; la Unidad 1 ya limitaba los pagos a modo de prueba. |
-| Correo de confirmación de pedido (RF-USER-18) y notificación al admin (RF-ADMIN-10) | Confirmación solo en pantalla; el admin consulta la lista de pedidos | La infraestructura de correo ya existe (`MailService`); falta conectarla a la creación del pedido. |
-| GitFlow con rama `develop` (Unidad 2, *Configuración del entorno*) y GitHub Flow (Unidad 2, *Workflow*) | GitHub Flow: `feat/*` y `fix/*` hacia `main`. `develop` solo se usó en el PR #34 | La Unidad 2 tenía dos estrategias distintas. Para un equipo de cuatro, GitHub Flow redujo pasos de integración. |
-| Etiquetas de versión al cierre de cada sprint | No se crearon etiquetas | Se recomienda etiquetar `v1.0.0` al fusionar esta unidad. |
-| Revisión y aprobación obligatoria en cada PR | Revisión en clase, sin aprobación registrada en GitHub | Corregido en esta unidad (sección 9). |
-| Variables `DB_USER`, `DB_SYNCHRONIZE`, `STRIPE_*`, `MAIL_*`, `WHATSAPP_NUMBER`, `VITE_API_BASE_URL`, `VITE_STRIPE_PUBLIC_KEY` | `DB_USERNAME`, `DB_SSL`, `DB_CA_CERT`, `JWT_REFRESH_*`, `MFA_ENCRYPTION_KEY`, `SMTP_*`, `ADMIN_*`, `VITE_API_URL` | La tabla vigente es la de la sección 10. La sincronización automática del esquema se sustituyó por migraciones. |
-| Base de datos local con `docker-compose.yml` | Instancia compartida de PostgreSQL en Aiven; el repositorio no incluye Docker | Una sola base para todo el equipo evitó esquemas divergentes. Para trabajo local basta un PostgreSQL propio y las migraciones. |
-| Despliegue del prototipo (semana 9 del cronograma) | Ejecución local reproducible (sección 10) | Queda pendiente; el despliegue no forma parte de los criterios de esta unidad. |
-| Filtro por color y estado de temporada de las flores (prototipo de la Unidad 2) | Filtros por categoría y rango de precio, búsqueda y orden por precio | El modelo de datos no incluye color ni temporada; se agregarían como columnas de `products` en una iteración posterior. |
-| Recuperación de contraseña "por correo" (RF-USER-19) | Correo **y** pregunta secreta, con MFA y multisesión adicionales | Se amplió para cumplir los requisitos de seguridad de la Unidad 3. |
-
-## 13. Pendientes fuera del MVP
-
-1. Pago real con Stripe en modo de prueba (RF-USER-16).
-2. Correo de confirmación del pedido (RF-USER-18).
-3. Notificación de pedidos nuevos al administrador (RF-ADMIN-10).
-4. Edición de datos personales y cambio de contraseña desde el perfil (RF-USER-12 y RF-USER-14).
-5. Recuperación por SMS y llamada si se cuenta con un proveedor de telefonía.
-6. Despliegue del prototipo y etiqueta de versión `v1.0.0`.
