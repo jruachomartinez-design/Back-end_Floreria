@@ -3,6 +3,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { obtenerPedidoPorId, actualizarEstadoPedido, totalPedido } from '@/services/pedidosService'
+import { formatearFechaEntrega } from '@/utils/fechas'
 
 const route = useRoute()
 const idPedido = route.params.id
@@ -20,9 +21,7 @@ const direccion = computed(() => {
   return `${p.delivery_street} ${p.delivery_number}, ${p.delivery_neighborhood}, ${p.delivery_city}`
 })
 const fechaEntrega = computed(() =>
-  pedido.value
-    ? new Date(pedido.value.order_date).toLocaleDateString('es-MX', { dateStyle: 'long' })
-    : '—',
+  pedido.value ? formatearFechaEntrega(pedido.value.order_date) : '—',
 )
 
 async function cambiarEstado(nuevo) {

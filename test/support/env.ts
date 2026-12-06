@@ -18,7 +18,7 @@ env.DB_SSL = 'false';
 env.JWT_SECRET = 'jwt-secret-de-pruebas-de-integracion-0123456789';
 env.JWT_REFRESH_SECRET = 'refresh-secret-de-pruebas-de-integracion-0123456789';
 env.MFA_ENCRYPTION_KEY = 'llave-mfa-de-pruebas';
-env.FRONTEND_URL = 'http://localhost:5173';
+env.FRONTEND_URL = env.TEST_FRONTEND_URL ?? 'http://localhost:5173';
 // Sin Stripe real ni SMTP real: el cliente de Stripe se sustituye en las pruebas
 // y los correos se capturan.
 env.STRIPE_SECRET_KEY = '';
