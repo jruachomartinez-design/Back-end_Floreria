@@ -3127,7 +3127,7 @@ El MVP priorizado en la Unidad 1 queda implementado y conectado al backend real.
 | RF-USER-15 | Iniciar sesión | Implementado | `IniciarSesionView`, con segundo paso MFA |
 | RF-USER-16 | Pago con pasarela | Simulado | Formulario de tarjeta sin cobro; ver [diferencias](#12-diferencias-con-las-unidades-1-y-2) |
 | RF-USER-17 | Cerrar sesión | Implementado | `POST /auth/logout` revoca la sesión en el servidor |
-| RF-USER-18 | Confirmación del pedido | Parcial | `CompraConfirmacionView` en pantalla; el correo de confirmación queda pendiente |
+| RF-USER-18 | Confirmación del pedido | Implementado | Al terminar la compra, `POST /orders/:id/confirmation` envía al correo del cliente el folio, la fecha y dirección de entrega, los productos y el total; `CompraConfirmacionView` muestra a qué correo se envió y permite reenviarlo |
 | RF-USER-19 | Restablecer contraseña | Implementado | Correo y pregunta secreta ([sección 6](#6-recuperación-de-contraseña)) |
 
 ### 1.2. Administrador (RF-ADMIN)
@@ -3137,7 +3137,7 @@ El MVP priorizado en la Unidad 1 queda implementado y conectado al backend real.
 | RF-ADMIN-01 / 02 | Iniciar y cerrar sesión en el panel | Implementado | `AdminIniciarSesionView` (solo rol `admin`, con MFA), `AdminLayout`; en «Mi cuenta» (`AdminCuentaView`) el admin edita sus datos y contraseña, activa MFA y cierra sus sesiones |
 | RF-ADMIN-03 a 07 | Consultar, crear, editar, eliminar (soft delete) y gestionar stock | Implementado | `AdminProductosView` |
 | RF-ADMIN-08 / 09 | Lista y detalle de pedidos | Implementado | `AdminPedidosView`, `AdminPedidoDetalleView` |
-| RF-ADMIN-10 | Notificación de pedidos nuevos | Pendiente (fuera del MVP) | — |
+| RF-ADMIN-10 | Notificación de pedidos nuevos | Implementado | El menú del panel consulta `GET /orders/notifications` cada 30 s: contador de pedidos nuevos en «Pedidos», total por atender y aviso emergente «Nuevo pedido #N» con enlace al detalle. Además, al confirmarse la compra se avisa por correo a los administradores (una vez por pedido) |
 | RF-ADMIN-11 | Marcar pedido como atendido y contactar | Implementado | Cambio de estado y enlace `wa.me` en el detalle |
 | RF-ADMIN-12 | Restaurar producto eliminado | Implementado | `AdminProductosView` (filtro de eliminados) |
 | RF-ADMIN-13 | CRUD de categorías | Implementado | `AdminCategoriasView` (409 si la categoría tiene productos) |
@@ -3210,7 +3210,7 @@ Por defecto toda ruta que modifica datos exige JWT. El rol `admin` se valida con
 | `/auth` | `signup`, `login`, `mfa/verify`, `refresh`, `password/*` | `me` (`GET` y `PATCH`), `logout`, `sessions`, `mfa/setup`, `mfa/enable`, `mfa/disable`, `security-question` | — |
 | `/products` | `GET` | — | `POST`, `PATCH`, `PATCH :id/availability`, `DELETE` |
 | `/categories` | `GET` | — | `POST`, `PATCH`, `DELETE` |
-| `/orders` | — | `POST` (solo estados *apartado* o *pagado*), `GET` | `PATCH`, `DELETE`, todos los pedidos |
+| `/orders` | — | `POST` (solo estados *apartado* o *pagado*), `GET`, `POST :id/confirmation` (5/min) | `PATCH`, `DELETE`, `GET notifications`, todos los pedidos |
 | `/order-items` | — | `POST` (precio fijado por el servidor), `GET` | `PATCH`, `DELETE` |
 | `/customer-addresses`, `/product-favorites` | — | CRUD de lo propio | Todo |
 | `/addresses` | — | `POST` (idempotente) | `GET`, `PATCH`, `DELETE` |

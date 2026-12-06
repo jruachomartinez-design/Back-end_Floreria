@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { MoreThan, Not, Repository } from 'typeorm';
 import { Order } from './entities/order.entity';
 import { User } from '../users/entities/user.entity';
 import { CustomerAddress } from '../customer_addresses/entities/customer_address.entity';
@@ -100,6 +100,35 @@ export class OrdersService {
 
   findAllFor(actor: AuthUser): Promise<Order[]> {
     return isAdmin(actor) ? this.findAll() : this.findByUser(actor.sub);
+  }
+
+  /**
+   * Notificaciones del panel (RF-ADMIN-10): cuántos pedidos faltan por atender
+   * y cuáles son nuevos desde el último que el admin ya vio (`sinceId`).
+   */
+  async notifications(sinceId: number) {
+    const [pendingCount, newOrders, latest] = await Promise.all([
+      this.orderRepository.count({ where: { status: Not('fulfilled') } }),
+      this.orderRepository.find({
+        where: { id: MoreThan(sinceId) },
+        relations: { user: true },
+        order: { id: 'DESC' },
+        take: 20,
+      }),
+      this.orderRepository.findOne({ where: {}, order: { id: 'DESC' } }),
+    ]);
+    return {
+      pending_count: pendingCount,
+      latest_id: latest?.id ?? 0,
+      new_orders: newOrders.map((o) => ({
+        id: o.id,
+        status: o.status,
+        created_at: o.createdAt,
+        customer: [o.user?.first_name, o.user?.last_name]
+          .filter(Boolean)
+          .join(' '),
+      })),
+    };
   }
 
   async findByUser(userId: number): Promise<Order[]> {

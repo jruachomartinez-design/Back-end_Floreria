@@ -72,3 +72,13 @@ export function totalPedido(pedido) {
     0,
   )
 }
+
+// Envía (o reenvía) el correo de confirmación con folio y resumen al dueño del pedido (RF-USER-18).
+export function enviarConfirmacionPedido(id) {
+  return api(`/orders/${id}/confirmation`, { method: 'POST' })
+}
+
+// Notificaciones del panel (RF-ADMIN-10): pedidos por atender y nuevos desde `desdeId`.
+export function obtenerNotificacionesPedidos(desdeId = 0) {
+  return api(`/orders/notifications?since=${Number(desdeId) || 0}`)
+}

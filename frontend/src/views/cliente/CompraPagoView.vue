@@ -8,7 +8,11 @@ import {
   obtenerDireccionesDeUsuario,
   vincularDireccionCliente,
 } from '@/services/direccionesService'
-import { crearPedido, crearArticuloPedido } from '@/services/pedidosService'
+import {
+  crearPedido,
+  crearArticuloPedido,
+  enviarConfirmacionPedido,
+} from '@/services/pedidosService'
 
 import bouquetRosasRedNaomi from '@/assets/imagenes/imagenes-CatalogoVista/bouquet-rosas-red-naomi.jpg'
 
@@ -218,9 +222,22 @@ async function pagar() {
       })
     }
 
+    // El pedido ya quedó registrado: si el correo falla, no se bloquea la compra
+    // y en la confirmación se ofrece reenviarlo.
+    let correo = ''
+    try {
+      correo = (await enviarConfirmacionPedido(orden.id)).email
+    } catch {
+      correo = ''
+    }
+
     carrito.vaciar()
     carrito.limpiarDatosEntrega()
-    router.push({ name: 'compra-confirmacion', params: { folio: String(orden.id) } })
+    router.push({
+      name: 'compra-confirmacion',
+      params: { folio: String(orden.id) },
+      query: correo ? { correo } : { correo_error: '1' },
+    })
   } catch (err) {
     errorPago.value =
       err.message ||
