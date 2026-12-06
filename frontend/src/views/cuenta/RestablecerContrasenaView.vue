@@ -16,6 +16,9 @@ const router = useRouter()
 
 const tokenEnlace = typeof route.query.token === 'string' ? route.query.token : ''
 const correoEnlace = typeof route.query.email === 'string' ? route.query.email : ''
+// Si viene del login del admin (o el correo es de una cuenta admin), al terminar regresa ahí.
+const esAdmin = route.query.origen === 'admin'
+const rutaLogin = esAdmin ? 'admin-iniciar-sesion' : 'iniciar-sesion'
 
 const metodo = ref('correo') // 'correo' | 'pregunta'
 const correo = ref(correoEnlace)
@@ -73,7 +76,7 @@ async function guardarConEnlace() {
       token: tokenEnlace,
       new_password: nueva.password,
     })
-    router.push({ name: 'iniciar-sesion', query: { restablecida: '1' } })
+    router.push({ name: rutaLogin, query: { restablecida: '1' } })
   } catch (err) {
     error.value =
       err.status === 400
@@ -109,7 +112,7 @@ async function guardarConRespuesta() {
       answer: respuesta.value,
       new_password: nueva.password,
     })
-    router.push({ name: 'iniciar-sesion', query: { restablecida: '1' } })
+    router.push({ name: rutaLogin, query: { restablecida: '1' } })
   } catch (err) {
     error.value =
       err.status === 401
@@ -238,7 +241,7 @@ async function guardarConRespuesta() {
     </template>
 
     <p class="texto-centro">
-      <RouterLink to="/iniciar-sesion">Volver a iniciar sesión</RouterLink>
+      <RouterLink :to="{ name: rutaLogin }">Volver a iniciar sesión</RouterLink>
     </p>
   </section>
 </template>

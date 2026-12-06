@@ -56,6 +56,14 @@ describe('PasswordRecoveryService', () => {
       expect(user.password_reset_token_hash).toBe(sha256(token));
     });
 
+    it('el enlace de una cuenta admin regresa al login del panel', async () => {
+      user.role = { name: 'admin' };
+      await service.requestEmailReset('ana@example.com');
+
+      const text = (mail.send.mock.calls[0] as string[])[2];
+      expect(text).toContain('&origen=admin');
+    });
+
     it('responde lo mismo aunque el correo no exista (sin enumeración)', async () => {
       users.findByEmailWithRole.mockResolvedValue(null);
 

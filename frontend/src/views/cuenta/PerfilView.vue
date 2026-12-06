@@ -7,6 +7,7 @@ import { obtenerFavoritosDeUsuario } from '@/services/favoritosService'
 import { obtenerPedidosDeUsuario } from '@/services/pedidosService'
 import DireccionesCliente from '@/components/DireccionesCliente.vue'
 import SeguridadCuenta from '@/components/SeguridadCuenta.vue'
+import { describirDispositivo, formatoFechaSesion } from '@/utils/sesiones'
 import {
   obtenerSesiones,
   cerrarSesionRemota,
@@ -86,34 +87,6 @@ const cargandoDatos = ref(false)
 // ---------- Multisesión: dispositivos con sesión abierta ----------
 const sesiones = ref([])
 const errorSesiones = ref('')
-
-function describirDispositivo(userAgent = '') {
-  const ua = userAgent || ''
-  const navegador = /Edg\//.test(ua)
-    ? 'Edge'
-    : /Chrome\//.test(ua)
-      ? 'Chrome'
-      : /Firefox\//.test(ua)
-        ? 'Firefox'
-        : /Safari\//.test(ua)
-          ? 'Safari'
-          : 'Navegador'
-  const sistema = /iPhone|iPad/.test(ua)
-    ? 'iPhone/iPad'
-    : /Android/.test(ua)
-      ? 'Android'
-      : /Mac OS X/.test(ua)
-        ? 'Mac'
-        : /Windows/.test(ua)
-          ? 'Windows'
-          : /Linux/.test(ua)
-            ? 'Linux'
-            : 'otro dispositivo'
-  return `${navegador} en ${sistema}`
-}
-
-const formatoFechaSesion = (fecha) =>
-  new Date(fecha).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
 
 async function cargarSesiones() {
   errorSesiones.value = ''

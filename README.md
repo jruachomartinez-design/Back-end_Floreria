@@ -3134,7 +3134,7 @@ El MVP priorizado en la Unidad 1 queda implementado y conectado al backend real.
 
 | RF | Requerimiento | Estado | Dónde se implementa |
 | --- | --- | --- | --- |
-| RF-ADMIN-01 / 02 | Iniciar y cerrar sesión en el panel | Implementado | `AdminIniciarSesionView` (solo rol `admin`, con MFA), `AdminLayout` |
+| RF-ADMIN-01 / 02 | Iniciar y cerrar sesión en el panel | Implementado | `AdminIniciarSesionView` (solo rol `admin`, con MFA), `AdminLayout`; en «Mi cuenta» (`AdminCuentaView`) el admin edita sus datos y contraseña, activa MFA y cierra sus sesiones |
 | RF-ADMIN-03 a 07 | Consultar, crear, editar, eliminar (soft delete) y gestionar stock | Implementado | `AdminProductosView` |
 | RF-ADMIN-08 / 09 | Lista y detalle de pedidos | Implementado | `AdminPedidosView`, `AdminPedidoDetalleView` |
 | RF-ADMIN-10 | Notificación de pedidos nuevos | Pendiente (fuera del MVP) | — |
@@ -3142,7 +3142,7 @@ El MVP priorizado en la Unidad 1 queda implementado y conectado al backend real.
 | RF-ADMIN-12 | Restaurar producto eliminado | Implementado | `AdminProductosView` (filtro de eliminados) |
 | RF-ADMIN-13 | CRUD de categorías | Implementado | `AdminCategoriasView` (409 si la categoría tiene productos) |
 | RF-ADMIN-14 | Panel de resumen | Implementado | `AdminPanelView` |
-| RF-ADMIN-15 | Restablecer contraseña | Implementado | Mismo flujo que RF-USER-19 |
+| RF-ADMIN-15 | Restablecer contraseña | Implementado | Mismo flujo que RF-USER-19; al terminar regresa al login del panel (el enlace del correo de una cuenta admin lleva `origen=admin`) |
 
 ## 2. Implementación: frontend, backend, integración y base de datos
 
@@ -3151,7 +3151,7 @@ El MVP priorizado en la Unidad 1 queda implementado y conectado al backend real.
 | Frontend | Vue 3, Vite, Pinia, Vue Router | `frontend/src/views` (cliente, cuenta, admin), `services/` (un servicio por recurso), `stores/` (sesión y carrito), `layouts/` (cliente y admin) |
 | Backend | NestJS 11, TypeORM, class-validator | Un módulo por recurso (`users`, `products`, `categories`, `orders`, `order_items`, `addresses`, `customer_addresses`, `product_favorites`, `roles`, `auth`), cada uno con controlador, servicio, DTOs y entidad |
 | Base de datos | PostgreSQL (Aiven, conexión SSL) | Esquema versionado con 6 migraciones en `src/database/migrations` |
-| Pruebas | Jest | 23 suites y 65 pruebas unitarias; se ejecutan en CI en cada PR |
+| Pruebas | Jest | 23 suites y 66 pruebas unitarias; se ejecutan en CI en cada PR |
 
 **Integración.** Toda llamada del frontend pasa por `frontend/src/services/api.js`, que agrega el token, normaliza los errores del backend y, ante un 401, renueva la sesión con el refresh token una sola vez (las peticiones simultáneas comparten la misma renovación) antes de reintentar. Si la renovación falla, cierra la sesión local.
 

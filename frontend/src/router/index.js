@@ -122,6 +122,11 @@ const routes = [
         name: 'admin-clientes',
         component: () => import('@/views/admin/AdminClientesView.vue'),
       },
+      {
+        path: 'cuenta',
+        name: 'admin-cuenta',
+        component: () => import('@/views/admin/AdminCuentaView.vue'),
+      },
     ],
   },
 

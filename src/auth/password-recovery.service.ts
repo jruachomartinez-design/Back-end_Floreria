@@ -65,7 +65,9 @@ export class PasswordRecoveryService {
     )
       .split(',')[0]
       .trim();
-    const link = `${frontend}/restablecer-contrasena?token=${token}&email=${encodeURIComponent(user.email)}`;
+    // Las cuentas admin vuelven al login del panel después de restablecer.
+    const origen = user.role?.name === 'admin' ? '&origen=admin' : '';
+    const link = `${frontend}/restablecer-contrasena?token=${token}&email=${encodeURIComponent(user.email)}${origen}`;
 
     await this.mailService.send(
       user.email,

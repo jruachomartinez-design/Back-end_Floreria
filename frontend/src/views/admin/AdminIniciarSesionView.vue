@@ -121,9 +121,14 @@ async function iniciarSesion() {
             <input v-model="recordarme" type="checkbox" />
             Recordarme
           </label>
-          <RouterLink to="/restablecer-contrasena">¿Olvidaste tu contraseña?</RouterLink>
+          <RouterLink :to="{ name: 'restablecer-contrasena', query: { origen: 'admin' } }">
+            ¿Olvidaste tu contraseña?
+          </RouterLink>
         </div>
 
+        <p v-if="route.query.restablecida && !error" class="aviso" role="status">
+          Tu contraseña se actualizó. Inicia sesión con la nueva.
+        </p>
         <p v-if="error" class="mensaje-error">{{ error }}</p>
 
         <button type="submit" class="boton" :disabled="cargando">
