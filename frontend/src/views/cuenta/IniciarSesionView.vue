@@ -24,7 +24,7 @@ async function iniciarSesion() {
       email: correo.value.trim(),
       password: contrasena.value,
     })
-    auth.guardarSesion(res.access_token, res.user)
+    auth.guardarSesion(res.access_token, res.user, res.refresh_token)
 
     const destino =
       typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')

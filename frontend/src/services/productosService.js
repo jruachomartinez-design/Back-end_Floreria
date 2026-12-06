@@ -48,3 +48,53 @@ export async function obtenerProductoPorId(id) {
   const producto = await api(`/products/${id}`)
   return normalizarProducto(producto)
 }
+
+// ---------- Administrador (requieren rol admin) ----------
+
+function payloadProducto(p) {
+  const payload = {
+    name: p.name.trim(),
+    description: p.description?.trim() || null,
+    price: Number(p.price),
+    stock: Number(p.stock),
+    is_active: Boolean(p.is_active),
+    categoryId: Number(p.categoryId),
+  }
+  if (p.image_url?.trim()) payload.image_url = p.image_url.trim()
+  return payload
+}
+
+/** Crea un producto con POST /products (RF-ADMIN-04). */
+export async function crearProducto(producto) {
+  return normalizarProducto(
+    await api('/products', { method: 'POST', body: JSON.stringify(payloadProducto(producto)) }),
+  )
+}
+
+/** Edita un producto con PATCH /products/:id (RF-ADMIN-05). */
+export async function actualizarProducto(id, producto) {
+  return normalizarProducto(
+    await api(`/products/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payloadProducto(producto)),
+    }),
+  )
+}
+
+/** Eliminación lógica con DELETE /products/:id (RF-ADMIN-06). */
+export function eliminarProducto(id) {
+  return api(`/products/${id}`, { method: 'DELETE' })
+}
+
+/**
+ * Cambia stock y/o disponibilidad con PATCH /products/:id/availability.
+ * Con { is_active: true } restaura un producto eliminado (RF-ADMIN-07, RF-ADMIN-12).
+ */
+export async function actualizarDisponibilidad(id, { is_active, stock }) {
+  return normalizarProducto(
+    await api(`/products/${id}/availability`, {
+      method: 'PATCH',
+      body: JSON.stringify({ is_active, stock }),
+    }),
+  )
+}

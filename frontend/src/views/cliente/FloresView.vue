@@ -37,6 +37,7 @@ const togglingFavorito = ref(null)
 const precioMaxLimite = ref(3500)
 
 const filtros = reactive({
+  busqueda: '',
   minPrice: PRECIO_MIN_LIMITE,
   maxPrice: 3500,
   categoryId: null,
@@ -57,6 +58,14 @@ const priceFormatter = new Intl.NumberFormat('es-MX', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 })
+
+// RF-USER-02: búsqueda por nombre o descripción, sin distinguir mayúsculas ni acentos.
+const normalizar = (texto) =>
+  String(texto ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
 
 function esFavorito(productId) {
   return Boolean(favoritosPorProducto.value[productId])
@@ -79,6 +88,10 @@ async function cargarDatos() {
     const techo = Math.max(3500, Math.ceil(maxPrecio / PRECIO_STEP) * PRECIO_STEP)
     precioMaxLimite.value = techo
     filtros.maxPrice = techo
+
+    if (typeof route.query.q === 'string') {
+      filtros.busqueda = route.query.q
+    }
 
     if (route.query.categoria) {
       const catId = Number(route.query.categoria)
@@ -114,6 +127,9 @@ onMounted(cargarDatos)
 
 const activeFilterCount = computed(() => {
   let count = 0
+  if (normalizar(filtros.busqueda)) {
+    count += 1
+  }
   if (filtros.minPrice > PRECIO_MIN_LIMITE || filtros.maxPrice < precioMaxLimite.value) {
     count += 1
   }
@@ -148,7 +164,12 @@ const trackStyle = computed(() => {
 const minThumbOnTop = computed(() => filtros.minPrice > precioMaxLimite.value - 300)
 
 const filteredProducts = computed(() => {
+  const termino = normalizar(filtros.busqueda)
   const result = productos.value.filter((product) => {
+    const matchesSearch =
+      !termino ||
+      normalizar(product.name).includes(termino) ||
+      normalizar(product.description).includes(termino)
     const matchesMin = product.price >= filtros.minPrice
     const matchesMax =
       filtros.maxPrice >= precioMaxLimite.value || product.price <= filtros.maxPrice
@@ -157,7 +178,7 @@ const filteredProducts = computed(() => {
       filtros.categoryId === null || prodCategoryId === Number(filtros.categoryId)
     const matchesStock = !filtros.soloEnStock || product.stock > 0
 
-    return matchesMin && matchesMax && matchesCategory && matchesStock
+    return matchesSearch && matchesMin && matchesMax && matchesCategory && matchesStock
   })
 
   return [...result].sort((a, b) => {
@@ -207,6 +228,7 @@ const pageTokens = computed(() => {
 
 watch(
   () => [
+    filtros.busqueda,
     filtros.minPrice,
     filtros.maxPrice,
     filtros.categoryId,
@@ -235,6 +257,7 @@ function selectCategory(categoryId) {
 }
 
 function resetFilters() {
+  filtros.busqueda = ''
   filtros.minPrice = PRECIO_MIN_LIMITE
   filtros.maxPrice = precioMaxLimite.value
   filtros.categoryId = null
@@ -331,6 +354,21 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="catalog-toolbar">
+          <label class="search-control">
+            <span class="visually-hidden">Buscar arreglos</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path stroke-linecap="round" d="m20 20-3.5-3.5" />
+            </svg>
+            <input
+              v-model="filtros.busqueda"
+              type="search"
+              class="search-input"
+              placeholder="Buscar rosas, girasoles, orquídeas..."
+              maxlength="100"
+            />
+          </label>
+
           <button type="button" class="mobile-filter-btn" @click="mobileFiltersOpen = true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
               <path stroke-linecap="round" d="M4 6h16M7 12h10M10 18h4" />
@@ -848,6 +886,47 @@ onBeforeUnmount(() => {
   gap: 0.85rem;
   padding-bottom: 0.75rem;
   border-bottom: 1px solid var(--z-border);
+}
+
+.search-control {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1 1 260px;
+  max-width: 420px;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--z-border-strong);
+  border-radius: var(--z-radius-sm);
+  background-color: var(--z-bg-white);
+}
+
+.search-control svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex-shrink: 0;
+  opacity: 0.6;
+}
+
+.search-input {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+}
+
+.search-control:focus-within {
+  border-color: currentColor;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .mobile-filter-btn {
@@ -1903,7 +1982,7 @@ onBeforeUnmount(() => {
   }
 
   .catalog-toolbar {
-    justify-content: flex-end;
+    justify-content: space-between;
   }
 
   .catalog-layout {

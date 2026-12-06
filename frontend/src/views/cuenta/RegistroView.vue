@@ -34,7 +34,7 @@ async function registrarse() {
   cargando.value = true
   try {
     const res = await registrarUsuarioApi(datos)
-    auth.guardarSesion(res.access_token, res.user)
+    auth.guardarSesion(res.access_token, res.user, res.refresh_token)
 
     const destino =
       typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')

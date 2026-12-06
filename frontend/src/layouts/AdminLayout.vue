@@ -2,11 +2,14 @@
 // Layout del admin con el menú lateral — le toca a Joan, issue #30
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { api } from '@/services/api'
 
 const auth = useAuthStore()
 const router = useRouter()
 
-function salir() {
+// RF-ADMIN-02: invalida el refresh token en el back antes de limpiar la sesión local.
+async function salir() {
+  await api('/auth/logout', { method: 'POST' }).catch(() => {})
   auth.cerrarSesion()
   router.push({ name: 'admin-iniciar-sesion' })
 }

@@ -92,7 +92,7 @@ export class OrdersService {
       relations: {
         user: true,
         customer_address: true,
-        order_items: true,
+        order_items: { product: true },
       },
       order: { id: 'ASC' },
     });
@@ -112,7 +112,7 @@ export class OrdersService {
       where: { userId },
       relations: {
         customer_address: true,
-        order_items: true,
+        order_items: { product: true },
       },
       order: { id: 'DESC' },
     });
@@ -125,7 +125,7 @@ export class OrdersService {
       relations: {
         user: true,
         customer_address: true,
-        order_items: true,
+        order_items: { product: true },
       },
     });
     // Se responde 404 (no 403) para no revelar qué ids existen.
