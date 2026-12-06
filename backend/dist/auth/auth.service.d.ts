@@ -1,7 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { CreateUserDto } from '../users/dto/create-user.dto';
-import { UsersService } from '../users/users.service';
+import { CreateUserDto } from '../../backend/dist/users/dto/create-user.dto';
+import { UsersService } from '../../backend/dist/users/users.service';
 import { LoginDto } from './dto/login.dto';
 export declare class AuthService {
     private readonly usersService;

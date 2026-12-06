@@ -1,5 +1,5 @@
 import { RefreshTokenDto } from './dto/refresh-token.dto';
-import { CreateUserDto } from '../users/dto/create-user.dto';
+import { CreateUserDto } from '../../backend/dist/users/dto/create-user.dto';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 export declare class AuthController {

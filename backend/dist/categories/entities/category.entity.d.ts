@@ -1,4 +1,4 @@
-import { Product } from '../../products/entities/product.entity';
+import { Product } from '../../../backend/dist/products/entities/product.entity';
 export declare class Category {
     id: number;
     name: string;
