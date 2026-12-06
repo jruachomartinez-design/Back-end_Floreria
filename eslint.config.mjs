@@ -33,8 +33,8 @@ export default tseslint.config(
     },
   },
   {
-    // En las pruebas de integración las respuestas HTTP (res.body) no tienen tipo.
-    files: ['test/**/*.ts'],
+    // En las pruebas, las respuestas HTTP (res.body) y los mocks de Jest no tienen tipo.
+    files: ['test/**/*.ts', 'src/**/*.spec.ts'],
     rules: {
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',
