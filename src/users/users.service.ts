@@ -137,7 +137,9 @@ export class UsersService {
     try {
       await this.users.remove(user);
     } catch (error) {
-      if (this.databaseErrorCode(error) === '23503') {
+      // 23503 / 23001 = llave foránea (NO ACTION / RESTRICT)
+      const code = this.databaseErrorCode(error);
+      if (code === '23503' || code === '23001') {
         throw new ConflictException(
           'User cannot be deleted because it has related records',
         );
@@ -148,7 +150,10 @@ export class UsersService {
     return { id, deleted: true };
   }
 
-  async updateRefreshTokenHash(userId: number, hash: string | null): Promise<void> {
+  async updateRefreshTokenHash(
+    userId: number,
+    hash: string | null,
+  ): Promise<void> {
     await this.users.update(userId, { refresh_token_hash: hash });
   }
 

@@ -75,6 +75,19 @@ export class CategoriesService {
 
   async remove(id: number): Promise<void> {
     const category = await this.findOne(id);
-    await this.categoryRepository.remove(category);
+    try {
+      await this.categoryRepository.remove(category);
+    } catch (error) {
+      // 23503 / 23001 = violación de llave foránea (NO ACTION / RESTRICT):
+      // la categoría tiene productos asignados.
+      const code = (error as { driverError?: { code?: string } }).driverError
+        ?.code;
+      if (code === '23503' || code === '23001') {
+        throw new ConflictException(
+          'Category cannot be deleted because it has products assigned',
+        );
+      }
+      throw error;
+    }
   }
 }
