@@ -1,11 +1,13 @@
-import { IsInt, IsPositive } from 'class-validator';
+import { IsInt, IsOptional, IsPositive } from 'class-validator';
 
 export class CreateCustomerAddressDto {
-    @IsInt()
-    @IsPositive()
-    userId!: number;
+  // Solo lo usa el administrador; para clientes se toma del token.
+  @IsOptional()
+  @IsInt()
+  @IsPositive()
+  userId?: number;
 
-    @IsInt()
-    @IsPositive()
-    addressId!: number;
+  @IsInt()
+  @IsPositive()
+  addressId!: number;
 }
