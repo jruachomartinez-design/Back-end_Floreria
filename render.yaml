@@ -9,7 +9,8 @@ services:
     plan: free
     region: oregon
     branch: main
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
+    # --prod=false: con NODE_ENV=production pnpm omitiría el CLI de Nest, que compila el proyecto.
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm build
     startCommand: node dist/main
     healthCheckPath: /health
     # Solo se despliega cuando el CI de GitHub Actions pasó en main.
