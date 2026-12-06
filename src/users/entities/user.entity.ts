@@ -10,6 +10,7 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { Exclude } from 'class-transformer';
 
 import { Role } from '../../roles/entities/role.entity';
 import { CustomerAddress } from '../../customer_addresses/entities/customer_address.entity';
@@ -44,10 +45,18 @@ export class User {
   @Column({ type: 'varchar', length: 15, nullable: true })
   phone!: string | null;
 
+  // Nunca se serializa en respuestas HTTP (ClassSerializerInterceptor global).
+  @Exclude()
   @Column({ type: 'varchar', length: 255 })
   password_hash!: string;
 
-  @Column({ name: 'refresh_token_hash', type: 'varchar', length: 255, nullable: true })
+  @Exclude()
+  @Column({
+    name: 'refresh_token_hash',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
   refresh_token_hash!: string | null;
 
   @ManyToOne(() => Role, (role) => role.users, {

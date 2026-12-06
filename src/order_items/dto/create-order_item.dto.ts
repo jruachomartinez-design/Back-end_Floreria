@@ -1,19 +1,21 @@
-import { IsInt, IsPositive, IsNumber, Min } from 'class-validator';
+import { IsInt, IsPositive, IsNumber, Min, IsOptional } from 'class-validator';
 
 export class CreateOrderItemDto {
-    @IsInt()
-    @IsPositive()
-    quantity!: number;
+  @IsInt()
+  @IsPositive()
+  quantity!: number;
 
-    @IsNumber()
-    @Min(0)
-    unit_price!: number;
+  // Opcional: para clientes se ignora y se usa el precio del producto.
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  unit_price?: number;
 
-    @IsInt()
-    @IsPositive()
-    orderId!: number;
+  @IsInt()
+  @IsPositive()
+  orderId!: number;
 
-    @IsInt()
-    @IsPositive()
-    productId!: number;
+  @IsInt()
+  @IsPositive()
+  productId!: number;
 }

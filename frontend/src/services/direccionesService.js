@@ -1,14 +1,15 @@
 import { api } from './api'
 
 /**
- * Obtiene todas las direcciones desde GET /addresses.
+ * Obtiene todas las direcciones desde GET /addresses (solo administrador).
  */
 export function obtenerDirecciones() {
   return api('/addresses')
 }
 
 /**
- * Crea una nueva dirección en POST /addresses.
+ * Registra una dirección en POST /addresses.
+ * Si ya existe una idéntica, el backend devuelve la existente.
  */
 export function crearDireccion({ street, number, neighborhood, city }) {
   return api('/addresses', {

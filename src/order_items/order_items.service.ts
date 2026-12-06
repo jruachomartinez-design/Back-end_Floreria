@@ -11,6 +11,7 @@ import { Order } from '../orders/entities/order.entity';
 import { Product } from '../products/entities/product.entity';
 import { CreateOrderItemDto } from './dto/create-order_item.dto';
 import { UpdateOrderItemDto } from './dto/update-order_item.dto';
+import { AuthUser, isAdmin } from '../auth/current-user.decorator';
 
 @Injectable()
 export class OrderItemsService {
@@ -20,20 +21,26 @@ export class OrderItemsService {
     private readonly dataSource: DataSource,
   ) {}
 
-  async create(createOrderItemDto: CreateOrderItemDto): Promise<OrderItem> {
+  async create(
+    createOrderItemDto: CreateOrderItemDto,
+    actor: AuthUser,
+  ): Promise<OrderItem> {
     const { orderId, productId, quantity, unit_price } = createOrderItemDto;
 
     if (quantity <= 0) {
       throw new BadRequestException('Quantity must be greater than 0');
     }
 
-    if (unit_price < 0) {
-      throw new BadRequestException('Unit price must be greater than or equal to 0');
+    if (unit_price !== undefined && unit_price < 0) {
+      throw new BadRequestException(
+        'Unit price must be greater than or equal to 0',
+      );
     }
 
     return this.dataSource.transaction(async (manager) => {
       const order = await manager.findOneBy(Order, { id: orderId });
-      if (!order) {
+      // Un cliente solo puede agregar artículos a sus propios pedidos.
+      if (!order || (!isAdmin(actor) && order.userId !== actor.sub)) {
         throw new NotFoundException(`Order with id ${orderId} not found`);
       }
 
@@ -43,7 +50,9 @@ export class OrderItemsService {
       }
 
       if (!product.is_active) {
-        throw new BadRequestException(`Product "${product.name}" is not active`);
+        throw new BadRequestException(
+          `Product "${product.name}" is not active`,
+        );
       }
 
       const existingItem = await manager.findOneBy(OrderItem, {
@@ -65,11 +74,18 @@ export class OrderItemsService {
       product.stock -= quantity;
       await manager.save(Product, product);
 
+      // El precio lo fija el servidor con el precio vigente del producto;
+      // solo el administrador puede registrar un precio distinto.
+      const finalPrice =
+        isAdmin(actor) && unit_price !== undefined
+          ? unit_price.toFixed(2)
+          : product.price;
+
       const orderItem = manager.create(OrderItem, {
         orderId,
         productId,
         quantity,
-        unit_price: unit_price.toFixed(2),
+        unit_price: finalPrice,
       });
 
       return manager.save(OrderItem, orderItem);
@@ -86,6 +102,15 @@ export class OrderItemsService {
     });
   }
 
+  findAllFor(actor: AuthUser): Promise<OrderItem[]> {
+    if (isAdmin(actor)) return this.findAll();
+    return this.orderItemRepository.find({
+      where: { order: { userId: actor.sub } },
+      relations: { order: true, product: true },
+      order: { id: 'ASC' },
+    });
+  }
+
   async findByOrder(orderId: number): Promise<OrderItem[]> {
     return this.orderItemRepository.find({
       where: { orderId },
@@ -94,7 +119,8 @@ export class OrderItemsService {
     });
   }
 
-  async findOne(id: number): Promise<OrderItem> {
+  /** Si se indica `actor` y no es admin, solo devuelve artículos propios. */
+  async findOne(id: number, actor?: AuthUser): Promise<OrderItem> {
     const orderItem = await this.orderItemRepository.findOne({
       where: { id },
       relations: {
@@ -102,7 +128,10 @@ export class OrderItemsService {
         product: true,
       },
     });
-    if (!orderItem) {
+    if (
+      !orderItem ||
+      (actor && !isAdmin(actor) && orderItem.order?.userId !== actor.sub)
+    ) {
       throw new NotFoundException(`OrderItem with id ${id} not found`);
     }
     return orderItem;

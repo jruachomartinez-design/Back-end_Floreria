@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -10,7 +11,7 @@ import { User } from '../users/entities/user.entity';
 import { Address } from '../addresses/entities/address.entity';
 import { CreateCustomerAddressDto } from './dto/create-customer_address.dto';
 import { UpdateCustomerAddressDto } from './dto/update-customer_address.dto';
-
+import { AuthUser, isAdmin } from '../auth/current-user.decorator';
 
 @Injectable()
 export class CustomerAddressesService {
@@ -25,8 +26,14 @@ export class CustomerAddressesService {
 
   async create(
     createCustomerAddressDto: CreateCustomerAddressDto,
+    actor: AuthUser,
   ): Promise<CustomerAddress> {
-    const { userId, addressId } = createCustomerAddressDto;
+    const { addressId } = createCustomerAddressDto;
+    // El cliente solo puede vincular direcciones a su propia cuenta.
+    const userId = isAdmin(actor) ? createCustomerAddressDto.userId : actor.sub;
+    if (!userId) {
+      throw new BadRequestException('userId is required');
+    }
 
     const user = await this.userRepository.findOneBy({ id: userId });
     if (!user) {
@@ -68,7 +75,17 @@ export class CustomerAddressesService {
     });
   }
 
-  async findOne(id: number): Promise<CustomerAddress> {
+  findAllFor(actor: AuthUser): Promise<CustomerAddress[]> {
+    if (isAdmin(actor)) return this.findAll();
+    return this.customerAddressRepository.find({
+      where: { userId: actor.sub },
+      relations: { user: true, address: true },
+      order: { id: 'ASC' },
+    });
+  }
+
+  /** Si se indica `actor` y no es admin, solo devuelve registros propios. */
+  async findOne(id: number, actor?: AuthUser): Promise<CustomerAddress> {
     const customerAddress = await this.customerAddressRepository.findOne({
       where: { id },
       relations: {
@@ -76,7 +93,10 @@ export class CustomerAddressesService {
         address: true,
       },
     });
-    if (!customerAddress) {
+    if (
+      !customerAddress ||
+      (actor && !isAdmin(actor) && customerAddress.userId !== actor.sub)
+    ) {
       throw new NotFoundException(`CustomerAddress with id ${id} not found`);
     }
     return customerAddress;
@@ -85,10 +105,12 @@ export class CustomerAddressesService {
   async update(
     id: number,
     updateCustomerAddressDto: UpdateCustomerAddressDto,
+    actor: AuthUser,
   ): Promise<CustomerAddress> {
-    const customerAddress = await this.findOne(id);
+    const customerAddress = await this.findOne(id, actor);
 
-    if (updateCustomerAddressDto.userId !== undefined) {
+    // Reasignar el registro a otro usuario solo lo puede hacer el admin.
+    if (updateCustomerAddressDto.userId !== undefined && isAdmin(actor)) {
       const user = await this.userRepository.findOneBy({
         id: updateCustomerAddressDto.userId,
       });
@@ -115,8 +137,8 @@ export class CustomerAddressesService {
     return this.customerAddressRepository.save(customerAddress);
   }
 
-  async remove(id: number): Promise<void> {
-    const customerAddress = await this.findOne(id);
+  async remove(id: number, actor: AuthUser): Promise<void> {
+    const customerAddress = await this.findOne(id, actor);
     await this.customerAddressRepository.remove(customerAddress);
   }
 }

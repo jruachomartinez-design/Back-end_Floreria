@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -10,6 +11,7 @@ import { User } from '../users/entities/user.entity';
 import { Product } from '../products/entities/product.entity';
 import { CreateProductFavoriteDto } from './dto/create-product_favorite.dto';
 import { UpdateProductFavoriteDto } from './dto/update-product_favorite.dto';
+import { AuthUser, isAdmin } from '../auth/current-user.decorator';
 
 @Injectable()
 export class ProductFavoritesService {
@@ -24,8 +26,14 @@ export class ProductFavoritesService {
 
   async create(
     createProductFavoriteDto: CreateProductFavoriteDto,
+    actor: AuthUser,
   ): Promise<ProductFavorite> {
-    const { userId, productId } = createProductFavoriteDto;
+    const { productId } = createProductFavoriteDto;
+    // El cliente solo puede agregar favoritos a su propia cuenta.
+    const userId = isAdmin(actor) ? createProductFavoriteDto.userId : actor.sub;
+    if (!userId) {
+      throw new BadRequestException('userId is required');
+    }
 
     const user = await this.userRepository.findOneBy({ id: userId });
     if (!user) {
@@ -65,6 +73,15 @@ export class ProductFavoritesService {
     });
   }
 
+  findAllFor(actor: AuthUser): Promise<ProductFavorite[]> {
+    if (isAdmin(actor)) return this.findAll();
+    return this.productFavoriteRepository.find({
+      where: { userId: actor.sub },
+      relations: { user: true, product: true },
+      order: { id: 'ASC' },
+    });
+  }
+
   async findByUser(userId: number): Promise<ProductFavorite[]> {
     const user = await this.userRepository.findOneBy({ id: userId });
     if (!user) {
@@ -78,7 +95,8 @@ export class ProductFavoritesService {
     });
   }
 
-  async findOne(id: number): Promise<ProductFavorite> {
+  /** Si se indica `actor` y no es admin, solo devuelve favoritos propios. */
+  async findOne(id: number, actor?: AuthUser): Promise<ProductFavorite> {
     const favorite = await this.productFavoriteRepository.findOne({
       where: { id },
       relations: {
@@ -86,7 +104,10 @@ export class ProductFavoritesService {
         product: true,
       },
     });
-    if (!favorite) {
+    if (
+      !favorite ||
+      (actor && !isAdmin(actor) && favorite.userId !== actor.sub)
+    ) {
       throw new NotFoundException(`ProductFavorite with id ${id} not found`);
     }
     return favorite;
@@ -95,9 +116,17 @@ export class ProductFavoritesService {
   async update(
     id: number,
     updateProductFavoriteDto: UpdateProductFavoriteDto,
+    actor: AuthUser,
   ): Promise<ProductFavorite> {
-    const existing = await this.findOne(id);
+    const existing = await this.findOne(id, actor);
 
+    // Reasignar el favorito a otro usuario solo lo puede hacer el admin.
+    if (!isAdmin(actor)) {
+      updateProductFavoriteDto = {
+        ...updateProductFavoriteDto,
+        userId: undefined,
+      };
+    }
     const nextUserId = updateProductFavoriteDto.userId ?? existing.userId;
     const nextProductId =
       updateProductFavoriteDto.productId ?? existing.productId;
@@ -120,7 +149,10 @@ export class ProductFavoritesService {
       }
     }
 
-    if (nextUserId !== existing.userId || nextProductId !== existing.productId) {
+    if (
+      nextUserId !== existing.userId ||
+      nextProductId !== existing.productId
+    ) {
       const duplicatePair = await this.productFavoriteRepository.findOneBy({
         userId: nextUserId,
         productId: nextProductId,
@@ -145,8 +177,8 @@ export class ProductFavoritesService {
     return this.productFavoriteRepository.save(favorite);
   }
 
-  async remove(id: number): Promise<void> {
-    const favorite = await this.findOne(id);
+  async remove(id: number, actor: AuthUser): Promise<void> {
+    const favorite = await this.findOne(id, actor);
     await this.productFavoriteRepository.remove(favorite);
   }
 }

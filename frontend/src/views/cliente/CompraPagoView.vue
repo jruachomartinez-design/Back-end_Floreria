@@ -4,7 +4,6 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useCarritoStore } from '@/stores/carrito'
 import {
-  obtenerDirecciones,
   crearDireccion,
   obtenerDireccionesDeUsuario,
   vincularDireccionCliente,
@@ -134,27 +133,8 @@ async function asegurarCustomerAddressId(userId, entrega) {
     city: (entrega.delivery_city || '').trim(),
   }
 
-  const coincide = (a) =>
-    a.street?.trim().toLowerCase() === target.street.toLowerCase() &&
-    a.number?.trim().toLowerCase() === target.number.toLowerCase() &&
-    a.neighborhood?.trim().toLowerCase() === target.neighborhood.toLowerCase() &&
-    a.city?.trim().toLowerCase() === target.city.toLowerCase()
-
-  const existentes = await obtenerDirecciones()
-  let direccion = Array.isArray(existentes) ? existentes.find(coincide) : null
-
-  if (!direccion) {
-    try {
-      direccion = await crearDireccion(target)
-    } catch (err) {
-      if (err.status === 409) {
-        const recargadas = await obtenerDirecciones()
-        direccion = Array.isArray(recargadas) ? recargadas.find(coincide) : null
-      } else {
-        throw err
-      }
-    }
-  }
+  // POST /addresses devuelve la dirección existente si ya estaba registrada.
+  const direccion = await crearDireccion(target)
 
   if (!direccion?.id) {
     throw new Error('No fue posible registrar la dirección de entrega.')
