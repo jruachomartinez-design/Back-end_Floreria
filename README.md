@@ -3105,7 +3105,7 @@ Después del despliegue se repite la verificación en el entorno publicado: aute
 
 # Unidad 3
 
-Esta unidad documenta el incremento construido: el MVP funcional de punta a punta (frontend, backend y base de datos integrados), el endurecimiento de seguridad (MFA, multisesión, recuperación de contraseña y rutas protegidas), las políticas de integración del repositorio y el seguimiento Scrum con análisis de riesgos por sprint. Al final se listan las diferencias con lo declarado en las Unidades 1 y 2 y su .
+Esta unidad documenta el incremento construido: el MVP funcional de punta a punta (frontend, backend y base de datos integrados), el endurecimiento de seguridad (MFA, multisesión, recuperación de contraseña y rutas protegidas), las políticas de integración del repositorio y el seguimiento Scrum con análisis de riesgos por sprint.
 
 ## 1. Alineación con el MVP
 
@@ -3125,7 +3125,7 @@ El MVP priorizado en la Unidad 1 queda implementado y conectado al backend real.
 | RF-USER-13 | Direcciones de entrega | Implementado | `DireccionesCliente.vue` en el perfil |
 | RF-USER-14 | Cambiar credenciales | Implementado | Tarjeta «Seguridad & Acceso»: contraseña nueva confirmando la actual (cierra las demás sesiones); MFA y pregunta secreta en el mismo perfil |
 | RF-USER-15 | Iniciar sesión | Implementado | `IniciarSesionView`, con segundo paso MFA |
-| RF-USER-16 | Pago con pasarela | Simulado | Formulario de tarjeta sin cobro; ver [diferencias](#12-diferencias-con-las-unidades-1-y-2) |
+| RF-USER-16 | Pago con pasarela | Simulado | Formulario de tarjeta sin cobro |
 | RF-USER-17 | Cerrar sesión | Implementado | `POST /auth/logout` revoca la sesión en el servidor |
 | RF-USER-18 | Confirmación del pedido | Implementado | Al terminar la compra, `POST /orders/:id/confirmation` envía al correo del cliente el folio, la fecha y dirección de entrega, los productos y el total; `CompraConfirmacionView` muestra a qué correo se envió y permite reenviarlo |
 | RF-USER-19 | Restablecer contraseña | Implementado | Correo y pregunta secreta ([sección 6](#6-recuperación-de-contraseña)) |
