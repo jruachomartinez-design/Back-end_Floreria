@@ -145,6 +145,9 @@ async function registrarse() {
               autocomplete="new-password"
               minlength="8"
               maxlength="72"
+              pattern="(?=.*[A-Z])(?=.*\d).{8,72}"
+              title="Mínimo 8 caracteres, con al menos una mayúscula y un número"
+              aria-describedby="reg-password-hint"
               placeholder="••••••••••••"
               class="field-input"
               required
@@ -165,6 +168,9 @@ async function registrarse() {
               </svg>
             </button>
           </div>
+          <p id="reg-password-hint" class="password-hint">
+            Mínimo 8 caracteres, con al menos una mayúscula y un número.
+          </p>
         </div>
 
         <div class="field-group">
@@ -227,6 +233,12 @@ async function registrarse() {
 </template>
 
 <style scoped>
+.password-hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
 .auth-page {
   background-color: #f5f3ee;
   min-height: calc(100vh - 160px);

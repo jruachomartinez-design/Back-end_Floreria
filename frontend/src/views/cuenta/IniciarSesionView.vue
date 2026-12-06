@@ -3,7 +3,7 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { iniciarSesionApi } from '@/services/authService'
+import { iniciarSesionApi, verificarMfaApi } from '@/services/authService'
 import logo from '@/assets/imagenes/flower-shop-logo.png'
 
 const route = useRoute()
@@ -15,6 +15,41 @@ const contrasena = ref('')
 const recordarme = ref(false)
 const error = ref('')
 const cargando = ref(false)
+// Si la cuenta tiene MFA, el login devuelve un token temporal y se pide el código.
+const mfaToken = ref('')
+const codigoMfa = ref('')
+
+function entrar(res) {
+  auth.guardarSesion(res.access_token, res.user, res.refresh_token)
+  const destino =
+    typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
+      ? route.query.redirect
+      : '/perfil'
+  router.push(destino)
+}
+
+async function verificarCodigo() {
+  error.value = ''
+  cargando.value = true
+  try {
+    entrar(await verificarMfaApi({ mfa_token: mfaToken.value, code: codigoMfa.value }))
+  } catch (err) {
+    if (err.status === 401 && /expired/i.test(err.message)) {
+      mfaToken.value = ''
+      error.value = 'El tiempo para ingresar el código expiró. Inicia sesión de nuevo.'
+    } else {
+      error.value = 'Código incorrecto. Revisa tu app autenticadora.'
+    }
+  } finally {
+    cargando.value = false
+  }
+}
+
+function cancelarMfa() {
+  mfaToken.value = ''
+  codigoMfa.value = ''
+  error.value = ''
+}
 
 async function iniciarSesion() {
   error.value = ''
@@ -24,16 +59,16 @@ async function iniciarSesion() {
       email: correo.value.trim(),
       password: contrasena.value,
     })
-    auth.guardarSesion(res.access_token, res.user, res.refresh_token)
-
-    const destino =
-      typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
-        ? route.query.redirect
-        : '/perfil'
-    router.push(destino)
+    if (res.mfa_required) {
+      mfaToken.value = res.mfa_token
+      return
+    }
+    entrar(res)
   } catch (err) {
     if (err.status === 401) {
       error.value = 'Correo o contraseña incorrectos.'
+    } else if (err.status === 429) {
+      error.value = 'Demasiados intentos. Espera un minuto e inténtalo de nuevo.'
     } else {
       error.value =
         err.message ||
@@ -54,7 +89,40 @@ async function iniciarSesion() {
 
       <h1 class="auth-title">Inicio</h1>
 
-      <form class="auth-form" @submit.prevent="iniciarSesion">
+      <form v-if="mfaToken" class="auth-form" @submit.prevent="verificarCodigo">
+        <p class="mfa-help">
+          Tu cuenta tiene verificación en dos pasos. Escribe el código de 6 dígitos de tu app
+          autenticadora.
+        </p>
+        <div class="field-group">
+          <label for="login-mfa" class="field-label">Código de verificación</label>
+          <div class="input-shell">
+            <input
+              id="login-mfa"
+              v-model="codigoMfa"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              pattern="[0-9]{6}"
+              maxlength="6"
+              placeholder="123456"
+              class="field-input"
+              required
+              autofocus
+            />
+          </div>
+        </div>
+
+        <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
+
+        <button type="submit" class="submit-btn" :disabled="cargando">
+          {{ cargando ? 'Verificando...' : 'Verificar' }}
+        </button>
+        <button type="button" class="forgot-link mfa-cancel" @click="cancelarMfa">
+          Usar otra cuenta
+        </button>
+      </form>
+
+      <form v-else class="auth-form" @submit.prevent="iniciarSesion">
         <div class="field-group">
           <label for="login-email" class="field-label">Correo o usuario</label>
           <div class="input-shell">
@@ -107,6 +175,9 @@ async function iniciarSesion() {
           </RouterLink>
         </div>
 
+        <p v-if="route.query.restablecida && !error" class="mfa-help" role="status">
+          Tu contraseña se actualizó. Inicia sesión con la nueva.
+        </p>
         <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
 
         <button type="submit" class="submit-btn" :disabled="cargando">
@@ -123,6 +194,19 @@ async function iniciarSesion() {
 </template>
 
 <style scoped>
+.mfa-help {
+  margin: 0;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.mfa-cancel {
+  background: none;
+  border: none;
+  cursor: pointer;
+  align-self: center;
+}
+
 .auth-page {
   background-color: #f5f3ee;
   min-height: calc(100vh - 160px);
