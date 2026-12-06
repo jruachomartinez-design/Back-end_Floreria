@@ -11,7 +11,8 @@
     "lint:oxlint": "oxlint . --fix",
     "lint:eslint": "eslint . --fix --cache",
     "format": "prettier --write --experimental-cli src/",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:produccion": "playwright test -c playwright.produccion.config.js"
   },
   "dependencies": {
     "@stripe/stripe-js": "^10.5.0",

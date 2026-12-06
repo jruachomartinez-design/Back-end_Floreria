@@ -13,6 +13,8 @@ const CI = Boolean(process.env.CI)
 
 export default defineConfig({
   testDir: './e2e',
+  // Las pruebas contra el sitio publicado tienen su propia configuración.
+  testIgnore: 'produccion/**',
   // Las pruebas comparten la misma base, así que se ejecutan una por una.
   workers: 1,
   fullyParallel: false,
