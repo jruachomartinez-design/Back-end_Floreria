@@ -11,6 +11,7 @@ export const createMockRepository = <
   find: jest.fn(),
   findOne: jest.fn(),
   findOneBy: jest.fn(),
+  count: jest.fn(),
   create: jest.fn((entity: unknown) => entity),
   save: jest.fn((entity: unknown) => Promise.resolve(entity)),
   preload: jest.fn(),

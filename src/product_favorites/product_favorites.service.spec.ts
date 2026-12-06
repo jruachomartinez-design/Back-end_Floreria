@@ -1,4 +1,8 @@
-import { NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ProductFavoritesService } from './product_favorites.service';
@@ -66,5 +70,91 @@ describe('ProductFavoritesService', () => {
       NotFoundException,
     );
     expect(favorites.remove).not.toHaveBeenCalled();
+  });
+
+  const admin = { sub: 1, role: 'admin', sid: 2 };
+
+  it('el admin puede crear favoritos para otro usuario, pero debe indicar cuál', async () => {
+    await expect(
+      service.create({ userId: 9, productId: 2 }, admin),
+    ).resolves.toMatchObject({ userId: 9 });
+    await expect(
+      service.create({ productId: 2 }, admin),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('valida usuario, producto y duplicados al crear', async () => {
+    users.findOneBy!.mockResolvedValueOnce(null);
+    await expect(
+      service.create({ productId: 2 }, customer),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    products.findOneBy!.mockResolvedValueOnce(null);
+    await expect(
+      service.create({ productId: 2 }, customer),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    favorites.findOneBy!.mockResolvedValueOnce({ id: 1 });
+    await expect(
+      service.create({ productId: 2 }, customer),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('el admin ve todos los favoritos y puede consultarlos por usuario', async () => {
+    favorites.find!.mockResolvedValue([]);
+    await service.findAllFor(admin);
+    expect(favorites.find!.mock.calls[0][0]).not.toHaveProperty('where');
+    await service.findByUser(7);
+    expect(favorites.find).toHaveBeenLastCalledWith(
+      expect.objectContaining({ where: { userId: 7 } }),
+    );
+    users.findOneBy!.mockResolvedValueOnce(null);
+    await expect(service.findByUser(8)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('update cambia el producto del favorito propio', async () => {
+    favorites.findOne!.mockResolvedValue({ id: 4, userId: 7, productId: 2 });
+    favorites.preload!.mockResolvedValue({ id: 4, userId: 7, productId: 3 });
+    await expect(
+      service.update(4, { productId: 3, userId: 50 }, customer),
+    ).resolves.toMatchObject({
+      userId: 7,
+      productId: 3,
+    });
+    // El cliente no puede reasignar el favorito a otro usuario.
+    expect(favorites.preload).toHaveBeenCalledWith({
+      id: 4,
+      userId: 7,
+      productId: 3,
+    });
+  });
+
+  it('update rechaza duplicados y referencias inexistentes', async () => {
+    favorites.findOne!.mockResolvedValue({ id: 4, userId: 7, productId: 2 });
+    favorites.findOneBy!.mockResolvedValueOnce({ id: 5 });
+    await expect(
+      service.update(4, { productId: 3 }, customer),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    users.findOneBy!.mockResolvedValueOnce(null);
+    await expect(
+      service.update(4, { userId: 9 }, admin),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    products.findOneBy!.mockResolvedValueOnce(null);
+    await expect(
+      service.update(4, { productId: 8 }, admin),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    favorites.preload!.mockResolvedValue(undefined);
+    await expect(service.update(4, {}, admin)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('remove borra el favorito propio', async () => {
+    favorites.findOne!.mockResolvedValue({ id: 4, userId: 7 });
+    await service.remove(4, customer);
+    expect(favorites.remove).toHaveBeenCalled();
   });
 });

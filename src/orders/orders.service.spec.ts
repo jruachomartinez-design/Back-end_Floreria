@@ -132,4 +132,118 @@ describe('OrdersService', () => {
       await expect(service.findOne(5, admin)).resolves.toMatchObject({ id: 5 });
     });
   });
+
+  describe('consultas', () => {
+    it('el admin ve todos los pedidos y el cliente solo los suyos', async () => {
+      orders.find!.mockResolvedValue([]);
+      await service.findAllFor(admin);
+      expect(orders.find).toHaveBeenNthCalledWith(
+        1,
+        expect.not.objectContaining({ where: expect.anything() }),
+      );
+      await service.findAllFor(customer);
+      expect(orders.find).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ where: { userId: 7 } }),
+      );
+    });
+
+    it('findByUser responde 404 si el usuario no existe', async () => {
+      users.findOneBy!.mockResolvedValueOnce(null);
+      await expect(service.findByUser(8)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+
+    it('findOne oculta los pedidos ajenos con 404', async () => {
+      orders.findOne!.mockResolvedValue({ id: 5, userId: 50 });
+      await expect(service.findOne(5, customer)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      await expect(service.findOne(5, admin)).resolves.toMatchObject({ id: 5 });
+    });
+  });
+
+  it('notifications cuenta pendientes y lista pedidos nuevos (RF-ADMIN-10)', async () => {
+    orders.count!.mockResolvedValue(3);
+    orders.find!.mockResolvedValue([
+      {
+        id: 12,
+        status: 'reserved',
+        createdAt: new Date(),
+        user: { first_name: 'Ana', last_name: 'López' },
+      },
+    ]);
+    orders.findOne!.mockResolvedValue({ id: 12 });
+
+    const r = await service.notifications(10);
+
+    expect(r).toMatchObject({
+      pending_count: 3,
+      latest_id: 12,
+      new_orders: [{ id: 12, customer: 'Ana López' }],
+    });
+  });
+
+  it('notifications sin pedidos devuelve latest_id 0', async () => {
+    orders.count!.mockResolvedValue(0);
+    orders.find!.mockResolvedValue([]);
+    orders.findOne!.mockResolvedValue(null);
+    await expect(service.notifications(0)).resolves.toMatchObject({
+      latest_id: 0,
+      new_orders: [],
+    });
+  });
+
+  describe('update', () => {
+    beforeEach(() => {
+      orders.findOne!.mockResolvedValue({ id: 5, userId: 7 });
+    });
+
+    it('el admin cambia el estado del pedido', async () => {
+      orders.preload!.mockResolvedValue({ id: 5, status: 'fulfilled' });
+      await expect(
+        service.update(5, { status: 'fulfilled' }),
+      ).resolves.toMatchObject({ status: 'fulfilled' });
+    });
+
+    it('rechaza estados que no existen', async () => {
+      await expect(
+        service.update(5, { status: 'cancelado' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('valida el usuario y que la dirección le pertenezca', async () => {
+      users.findOneBy!.mockResolvedValueOnce(null);
+      await expect(service.update(5, { userId: 9 })).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+
+      customerAddresses.findOne!.mockResolvedValueOnce(null);
+      await expect(
+        service.update(5, { customerAddressId: 4 }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      customerAddresses.findOne!.mockResolvedValueOnce({
+        id: 4,
+        user: { id: 50 },
+      });
+      await expect(
+        service.update(5, { customerAddressId: 4 }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('responde 404 si el pedido desaparece al guardar', async () => {
+      orders.preload!.mockResolvedValue(undefined);
+      await expect(service.update(5, {})).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+  });
+
+  it('remove elimina el pedido existente', async () => {
+    orders.findOne!.mockResolvedValue({ id: 5, userId: 7 });
+    await service.remove(5);
+    expect(orders.remove).toHaveBeenCalled();
+  });
 });
