@@ -27,31 +27,37 @@ const routes = [
       {
         path: 'favoritos',
         name: 'favoritos',
+        meta: { soloCliente: true },
         component: () => import('@/views/cliente/FavoritosView.vue'),
       },
       {
         path: 'carrito',
         name: 'carrito',
+        meta: { soloCliente: true },
         component: () => import('@/views/cliente/CarritoView.vue'),
       },
       {
         path: 'compra/entrega',
         name: 'compra-entrega',
+        meta: { soloCliente: true },
         component: () => import('@/views/cliente/CompraEntregaView.vue'),
       },
       {
         path: 'compra/pago',
         name: 'compra-pago',
+        meta: { soloCliente: true },
         component: () => import('@/views/cliente/CompraPagoView.vue'),
       },
       {
         path: 'compra/confirmacion/:folio',
         name: 'compra-confirmacion',
+        meta: { soloCliente: true },
         component: () => import('@/views/cliente/CompraConfirmacionView.vue'),
       },
       {
         path: 'pedidos',
         name: 'pedidos',
+        meta: { soloCliente: true },
         component: () => import('@/views/cliente/PedidosView.vue'),
       },
 
@@ -75,6 +81,7 @@ const routes = [
         // el perfil lo hace Yuri, en el figma viene con las del cliente
         path: 'perfil',
         name: 'perfil',
+        meta: { soloCliente: true },
         component: () => import('@/views/cuenta/PerfilView.vue'),
       },
     ],
@@ -149,6 +156,10 @@ router.beforeEach((to) => {
 
   if (to.meta.soloAdmin && !auth.esAdmin) {
     return { name: 'admin-iniciar-sesion', query: { redirect: to.fullPath } }
+  }
+  // Compras, favoritos y perfil son del cliente: el admin se gestiona desde su panel.
+  if (to.meta.soloCliente && auth.esAdmin) {
+    return { name: to.name === 'perfil' ? 'admin-cuenta' : 'admin-panel' }
   }
   if (to.meta.requiereAuth && !auth.estaLogueado) {
     return { name: 'iniciar-sesion', query: { redirect: to.fullPath } }

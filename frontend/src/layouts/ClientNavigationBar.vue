@@ -42,7 +42,14 @@
               </RouterLink>
             </li>
 
-            <li>
+            <li v-if="auth.esAdmin">
+              <RouterLink to="/admin" class="enlace-panel" @click="menuOpen = false">
+                PANEL DE ADMINISTRACIÓN
+              </RouterLink>
+            </li>
+
+            <!-- Pedidos y favoritos son del cliente; el admin los gestiona desde su panel -->
+            <li v-if="!auth.esAdmin">
               <RouterLink
                 to="/pedidos"
                 active-class="active"
@@ -52,7 +59,7 @@
               </RouterLink>
             </li>
 
-            <li>
+            <li v-if="!auth.esAdmin">
               <RouterLink
                 to="/favoritos"
                 active-class="active"
@@ -69,10 +76,10 @@
 
           <!-- Usuario -->
           <RouterLink
-            :to="auth.estaLogueado ? '/perfil' : '/iniciar-sesion'"
+            :to="auth.esAdmin ? '/admin/cuenta' : auth.estaLogueado ? '/perfil' : '/iniciar-sesion'"
             class="icono-link"
-            :title="auth.estaLogueado ? 'Mi perfil' : 'Iniciar sesión'"
-            :aria-label="auth.estaLogueado ? 'Mi perfil' : 'Iniciar sesión'"
+            :title="auth.esAdmin ? 'Mi cuenta' : auth.estaLogueado ? 'Mi perfil' : 'Iniciar sesión'"
+            :aria-label="auth.esAdmin ? 'Mi cuenta' : auth.estaLogueado ? 'Mi perfil' : 'Iniciar sesión'"
             @click="menuOpen = false"
           >
             <svg
@@ -87,8 +94,9 @@
             </svg>
           </RouterLink>
 
-          <!-- Carrito -->
+          <!-- Carrito (no aplica para el admin) -->
           <RouterLink
+            v-if="!auth.esAdmin"
             to="/carrito"
             class="icono-link icono-carrito"
             title="Ver carrito"
@@ -139,6 +147,11 @@ const carrito = useCarritoStore()
 </script>
 
 <style scoped>
+.enlace-panel {
+  font-weight: 700;
+  color: #8c2a1f;
+}
+
 @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Montserrat:wght@400;500&display=swap');
 
 .header {
