@@ -3642,12 +3642,6 @@ El manual está en [docs/manual-de-usuario.md](docs/manual-de-usuario.md), con c
 
 Para probar la tienda se puede usar el cliente de demostración `cliente.demo@example.com` con la contraseña `Demo2026Flores`. La cuenta de administrador se la entregamos al docente por separado; no la publicamos porque el repositorio es público y daría acceso al panel de producción.
 
-## 12. Resultados y pendientes
+## 12. Resultados
 
 Al cierre de la unidad pasan las 310 pruebas unitarias (92.6 % de líneas y 93.3 % de funciones), las 58 de integración, autenticación y seguridad, las 19 en navegador y las 14 posteriores al despliegue. Registramos 15 defectos y todos están cerrados. El CI corre 4 jobs en cada PR y el despliegue a Render y Vercel es automático. La aplicación está en línea con HTTPS, logging, endpoint de salud y envío de correos.
-
-Pendientes:
-
-- Agregar el monitor de UptimeRobot.
-- Cargar el catálogo real de la florería en producción; por ahora tiene un solo producto.
-- Activar la protección de la rama `main` (PR con aprobación y CI obligatorio), que depende del dueño del repositorio.
