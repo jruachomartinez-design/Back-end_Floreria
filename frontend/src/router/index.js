@@ -166,4 +166,35 @@ router.beforeEach((to) => {
   }
 })
 
+// Título de la pestaña según la página.
+const TITULOS = {
+  nosotros: 'Nosotros',
+  flores: 'Catálogo de flores',
+  'detalle-flor': 'Detalle de la flor',
+  favoritos: 'Favoritos',
+  carrito: 'Carrito',
+  'compra-entrega': 'Entrega',
+  'compra-pago': 'Pago',
+  'compra-confirmacion': 'Pedido confirmado',
+  pedidos: 'Mis pedidos',
+  registro: 'Crear cuenta',
+  'iniciar-sesion': 'Iniciar sesión',
+  'restablecer-contrasena': 'Recuperar contraseña',
+  perfil: 'Mi perfil',
+  'admin-iniciar-sesion': 'Panel · Iniciar sesión',
+  'admin-panel': 'Panel general',
+  'admin-productos': 'Panel · Inventario',
+  'admin-categorias': 'Panel · Categorías',
+  'admin-pedidos': 'Panel · Pedidos',
+  'admin-pedido-detalle': 'Panel · Detalle del pedido',
+  'admin-clientes': 'Panel · Clientes',
+  'admin-cuenta': 'Panel · Mi cuenta',
+  'no-encontrado': 'Página no encontrada',
+}
+
+router.afterEach((to) => {
+  const titulo = TITULOS[to.name]
+  document.title = titulo ? `${titulo} | Florería Zantedeschia` : 'Florería Zantedeschia'
+})
+
 export default router
