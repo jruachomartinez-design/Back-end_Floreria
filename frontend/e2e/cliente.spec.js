@@ -48,6 +48,7 @@ test.describe('Cuenta del cliente', () => {
 test.describe('Catálogo, carrito y compra', () => {
   test('PF-04 buscar en el catálogo muestra solo lo que coincide @celular', async ({ page }) => {
     await page.goto('/flores?q=girasol')
+    await expect(page).toHaveTitle('Catálogo de flores | Florería Zantedeschia')
     await expect(page.getByRole('heading', { level: 3, name: 'Girasoles de campo' })).toBeVisible()
     await expect(page.getByRole('heading', { level: 3, name: 'Orquídea blanca' })).toHaveCount(0)
   })
