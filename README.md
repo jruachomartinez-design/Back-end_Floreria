@@ -3211,7 +3211,7 @@ Cerrar una sesión desde otro dispositivo tiene efecto de inmediato, porque `Jwt
 | Correo electrónico | `POST /auth/password/forgot` envía un enlace a `/restablecer-contrasena`, y `POST /auth/password/reset` guarda la nueva contraseña. | El token es aleatorio (32 bytes), se guarda como hash SHA-256, sirve una sola vez y vence en 30 minutos. La respuesta es la misma exista o no el correo, para no revelar qué cuentas están registradas. |
 | Pregunta secreta | Se configura en el perfil confirmando la contraseña actual. Para recuperar se usan `POST /auth/password/question` y `POST /auth/password/reset-with-answer`. | La respuesta se guarda con bcrypt y se compara sin tomar en cuenta acentos ni mayúsculas. |
 
-Con cualquiera de los dos métodos, al cambiar la contraseña se cierran todas las sesiones del usuario, y estas rutas permiten como máximo 5 intentos por minuto. Mientras no se configure el servidor de correo (variables `SMTP_*`), el enlace se escribe en el log del backend, lo que nos permitió probar el flujo en desarrollo. Configurar el envío real con una cuenta de Gmail queda como pendiente.
+Con cualquiera de los dos métodos, al cambiar la contraseña se cierran todas las sesiones del usuario, y estas rutas permiten como máximo 5 intentos por minuto. Mientras no se configure el servidor de correo (variables `SMTP_*`), el enlace se escribe en el log del backend, lo que nos permitió probar el flujo en desarrollo. El envío real lo configuramos en la Unidad 4 con Brevo (ver la [sección 9 de la Unidad 4](#9-despliegue-en-producción)).
 
 No implementamos la recuperación por SMS ni por llamada. Ambas requieren un proveedor de telefonía de pago, como Twilio, y eso va en contra de la limitación de presupuesto que planteamos en la Unidad 1 para un prototipo académico. Si más adelante se quisiera agregar, bastaría con una nueva forma de envío junto a `MailService` que use el mismo token de un solo uso.
 
@@ -3291,7 +3291,7 @@ Para generar un secreto se puede usar `node -e "console.log(require('crypto').ra
 | `JWT_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN` | No | Por defecto `15m` y `7d`. |
 | `FRONTEND_URL` | Sí | CORS y enlaces de los correos. |
 | `MFA_ENCRYPTION_KEY` | No | Llave para cifrar los secretos TOTP; si no se define, se deriva de `JWT_SECRET`. |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | No | Envío real de correos, por ejemplo con Gmail y una contraseña de aplicación. Pendiente de configurar. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | No | Envío real de correos. En producción usamos Brevo por el puerto 2525 (ver la Unidad 4, sección 9). |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Solo para `seed:admin` | Cuenta de administrador inicial. |
 | `STRIPE_SECRET_KEY` | Para pagar con tarjeta | Llave secreta de Stripe en modo de prueba (`sk_test_...`). |
 | `VITE_API_URL` (frontend) | Sí | URL del backend. |
@@ -3417,7 +3417,7 @@ Dentro del alcance:
 Fuera del alcance:
 
 - Pruebas de carga y rendimiento. El plan gratuito de Render no da resultados representativos.
-- Envío real de correos. El SMTP todavía no está configurado; en las pruebas se intercepta el correo y se revisa su contenido.
+- Envío real de correos dentro de las pruebas automáticas. Ahí el correo se intercepta y se revisa su contenido sin enviarlo; la entrega real con Brevo la comprobamos a mano en producción.
 - Mercado Pago y OXXO, que aparecen como "próximamente".
 - Pruebas automáticas en navegadores distintos de Chromium (Firefox y Safari).
 
@@ -3680,9 +3680,12 @@ Variables de entorno. Ningún secreto está en el repositorio; los valores se ca
 | Render | `MFA_ENCRYPTION_KEY` | Capturada en el panel. Es la misma del equipo, porque la base es compartida y los secretos de MFA se cifran con ella. |
 | Render | `FRONTEND_URL` | `https://floreria-zantedeschia.vercel.app`. Es el único origen que acepta CORS. |
 | Render | `STRIPE_SECRET_KEY` | Llave de prueba (`sk_test_`); el backend rechaza llaves reales. |
+| Render | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Datos de Brevo (`smtp-relay.brevo.com`, puerto `2525`). La llave SMTP se captura en el panel y el remitente es el correo de la florería, verificado en Brevo. |
 | Render | `NODE_ENV=production`, `NODE_VERSION=22` | En `render.yaml`. |
 | Vercel | `VITE_API_URL` | `https://floreria-backend-yblr.onrender.com`. |
 | Vercel | `VITE_STRIPE_PUBLIC_KEY` | Llave publicable de Stripe (`pk_test_`), que está hecha para ser pública. |
+
+Correo. Al principio pensamos usar Gmail, pero desde septiembre de 2025 el plan gratuito de Render bloquea la salida por los puertos de correo 25, 465 y 587, que son los únicos que ofrece Gmail. Por eso usamos Brevo, un servicio de correo con plan gratuito de 300 correos al día que también acepta el puerto 2525, que Render no bloquea. No hubo que cambiar código: `MailService` ya enviaba por SMTP y solo se configuraron las variables. El 6 de diciembre comprobamos que el correo de recuperación de contraseña llega al buzón y que el enlace funciona.
 
 El primer despliegue falló al instalar dependencias, porque Render descargó una versión de pnpm distinta a la del equipo (defecto #84). Fijamos la versión en `package.json` y el segundo despliegue terminó bien.
 
@@ -3747,11 +3750,10 @@ La cuenta de administrador no se publica porque el repositorio es público y dar
 | Posteriores al despliegue | 14 aprobadas |
 | Defectos | 15 registrados, 15 cerrados |
 | CI/CD | 4 jobs por PR, despliegue automático en Render y Vercel |
-| Producción | En línea con HTTPS, logging y endpoint de salud |
+| Producción | En línea con HTTPS, logging, endpoint de salud y envío de correos |
 
 Pendientes:
 
-- Configurar el SMTP (Gmail con contraseña de aplicación) para que los correos de recuperación y confirmación lleguen al buzón. Hoy se escriben en el log del servidor.
 - Agregar el monitor de UptimeRobot.
 - Cargar el catálogo real de la florería en producción; por ahora tiene un solo producto.
 - Activar la protección de la rama `main` (PR con aprobación y CI obligatorio), que depende del dueño del repositorio.

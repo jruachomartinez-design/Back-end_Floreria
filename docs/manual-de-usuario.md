@@ -181,7 +181,7 @@ Desde el login presiona ¿Olvidaste tu contraseña?, o entra a `/restablecer-con
 
 Con cualquiera de las dos, al cambiar la contraseña se cierran todas tus sesiones y hay que volver a iniciar sesión.
 
-Por ahora el servidor de correo no está configurado en producción, así que el enlace no llega al buzón; el equipo lo puede consultar en el registro del servidor. La recuperación por pregunta secreta sí funciona completa.
+Los correos los envía Florería Zantedeschia y pueden tardar uno o dos minutos. Si no aparece en la bandeja de entrada, revisa la carpeta de spam.
 
 ## 8. Administrador: panel de la florería
 
@@ -255,5 +255,6 @@ En Mi cuenta el administrador edita sus datos y contraseña, activa la verificac
 | "Demasiados intentos" al iniciar sesión | Se superaron 5 intentos en un minuto; espera un minuto. |
 | Me regresó al login mientras usaba la página | La sesión se renueva sola cada 15 minutos. Si se cerró la sesión desde otro dispositivo o cambiaste la contraseña, hay que volver a entrar. |
 | No puedo agregar más piezas | No hay suficientes en existencia; la tienda no permite vender más de lo disponible. |
+| No me llegó el correo de recuperación o de confirmación | Espera un par de minutos y revisa la carpeta de spam. En la confirmación del pedido puedes usar Reenviar correo. |
 | El pago con tarjeta no aparece | El pago con tarjeta requiere la llave de Stripe; mientras no esté configurada se puede usar Pagar en caja. |
 | Perdí el celular con la aplicación de verificación | Recupera la contraseña con la pregunta secreta o pide ayuda a la florería para desactivar la verificación. |
