@@ -1,6 +1,6 @@
 # Casos de prueba
 
-Florería Zantedeschia, Unidad 4. Este documento detalla los 60 casos de prueba del [plan de pruebas](../README.md#1-plan-de-pruebas). Cada caso está automatizado; la columna "Archivo" indica dónde está el código.
+Florería Zantedeschia, Unidad 4. Este documento detalla los 61 casos de prueba del [plan de pruebas](../README.md#1-plan-de-pruebas). Cada caso está automatizado; la columna "Archivo" indica dónde está el código.
 
 Todos los casos se ejecutaron el 6 de diciembre de 2026. Los de las secciones 1 a 4 corren en el CI con cada Pull Request. Los de la sección 5 se ejecutan a mano contra el sitio publicado después de cada despliegue.
 
@@ -80,7 +80,7 @@ Archivo: [`test/seguridad.e2e-spec.ts`](../test/seguridad.e2e-spec.ts). Los caso
 
 ## 4. Funcionales en navegador (PF)
 
-Archivos en [`frontend/e2e/`](../frontend/e2e). Corren en Chromium de escritorio; PF-04 y PF-05 también en tamaño celular (Pixel 7). El navegador usa español de México y la zona horaria de Torreón.
+Archivos en [`frontend/e2e/`](../frontend/e2e). Corren en Chromium de escritorio; PF-04 y PF-05 también en tamaño celular (Pixel 7) y PF-17 revisa tres anchos de celular. El navegador usa español de México y la zona horaria de Torreón.
 
 | ID | Descripción | Precondiciones | Pasos | Resultado esperado | Resultado obtenido | Estado |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -100,6 +100,7 @@ Archivos en [`frontend/e2e/`](../frontend/e2e). Corren en Chromium de escritorio
 | PF-14 | Cerrar sesión del panel | Admin con sesión | 1. Cerrar sesión<br>2. Volver a `/admin` | Redirige al login del panel | Igual al esperado | Aprobado |
 | PF-15 | Activar MFA | Cliente con sesión | 1. Perfil, Activar verificación en dos pasos<br>2. Escribir el código generado con el secreto mostrado<br>3. Cerrar sesión y volver a entrar<br>4. Escribir el código de verificación | Pide el código después de la contraseña y entra al perfil con él | Igual al esperado | Aprobado |
 | PF-16 | Recuperar con pregunta secreta | Cliente con pregunta configurada desde el perfil | 1. `/restablecer-contrasena`, pestaña Pregunta secreta<br>2. Escribir el correo, responder y poner contraseña nueva<br>3. Iniciar sesión con la nueva | La contraseña cambia y permite entrar | Igual al esperado | Aprobado |
+| PF-17 | Diseño adaptable | Ninguna | 1. Abrir 10 páginas (inicio, nosotros, catálogo, detalle, carrito, entrega, login, registro, recuperación y login del panel)<br>2. Repetir en 360, 390 y 430 px de ancho | Ninguna página es más ancha que la pantalla | Agregado al corregir el defecto #86; con el código anterior falla en el inicio (463 px). Tras la corrección: igual al esperado | Aprobado |
 
 ## 5. Posteriores al despliegue (PD)
 
@@ -122,8 +123,8 @@ Archivo: [`frontend/e2e/produccion/smoke.spec.js`](../frontend/e2e/produccion/sm
 | Integración (PI) | 11 | 11 | 11 | #75 (al preparar la base de pruebas) |
 | Autenticación (PA) | 10 | 10 | 10 | Ninguno |
 | Seguridad (PS) | 16 | 37 | 37 | #76 |
-| Funcionales en navegador (PF) | 16 | 18 | 18 | #79 |
+| Funcionales en navegador (PF) | 17 | 19 | 19 | #79 |
 | Posteriores al despliegue (PD) | 7 | 14 | 14 | Ninguno |
-| Total | 60 | 90 | 90 | 3 |
+| Total | 61 | 91 | 91 | 3 |
 
 A esto se suman 310 pruebas unitarias, descritas en la [sección 2 de la Unidad 4](../README.md#2-pruebas-unitarias).

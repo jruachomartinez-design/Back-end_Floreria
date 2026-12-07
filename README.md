@@ -3429,7 +3429,7 @@ Fuera del alcance:
 | Integración | La API completa (validación, guards, servicios y TypeORM) contra una base PostgreSQL real con las migraciones aplicadas | PI-01 a PI-11 | Jest + Supertest | En cada PR |
 | Funcionales de autenticación | MFA, multisesión, refresh token y recuperación de contraseña desde la API | PA-01 a PA-10 | Jest + Supertest + otplib | En cada PR |
 | Seguridad | Ataques comunes contra la API, organizados por riesgo OWASP | PS-01 a PS-16 | Jest + Supertest | En cada PR |
-| Funcionales / E2E | Un navegador real usando la aplicación completa: Vue, API y PostgreSQL | PF-01 a PF-16 | Playwright | En cada PR |
+| Funcionales / E2E | Un navegador real usando la aplicación completa: Vue, API y PostgreSQL | PF-01 a PF-17 | Playwright | En cada PR |
 | Posteriores al despliegue | Que el sitio publicado responda, use HTTPS y mantenga la seguridad | PD-01 a PD-07 | Playwright | Después de cada despliegue |
 
 ### 1.4. Entornos
@@ -3519,7 +3519,7 @@ El CI guarda el reporte HTML como artefacto (`cobertura-backend`) en cada ejecuc
 Verifican que el frontend, el backend y la base de datos trabajen juntos. Las hicimos en dos niveles:
 
 1. API + base de datos (PI-01 a PI-11, en `test/integracion.e2e-spec.ts`). Levantan la aplicación de NestJS con la misma configuración que producción (`configureApp`: CORS, helmet, validación y serialización) y la conectan a un PostgreSQL real. Después de cada petición revisan la base directamente: que la contraseña se guarde con bcrypt, que el stock se descuente, que el borrado sea lógico.
-2. Frontend + API + base de datos (PF-01 a PF-16). Playwright abre la aplicación de Vue, que se comunica con la API real, y esta con PostgreSQL. `test/support/e2e-server.ts` prepara una base desechable con un administrador, una categoría y tres flores de ejemplo.
+2. Frontend + API + base de datos (PF-01 a PF-17). Playwright abre la aplicación de Vue, que se comunica con la API real, y esta con PostgreSQL. `test/support/e2e-server.ts` prepara una base desechable con un administrador, una categoría y tres flores de ejemplo.
 
 El caso más completo es PI-08, que recorre una compra de principio a fin: crea el pedido y verifica que el precio lo fije el servidor aunque el cliente envíe otro. Después descuenta el stock, envía los correos al cliente y al administrador y genera la notificación del panel. Cobra 2 × $499 más $120 de envío, confirma el pago con Stripe y deja que el admin marque el pedido como entregado. Al final el cliente ve el pedido en su historial.
 
@@ -3548,8 +3548,9 @@ Cubren los casos de uso principales desde el punto de vista del usuario, incluid
 | Inventario del administrador | PI-06, PI-07 | PF-08, PF-09 |
 | Gestión de pedidos | PI-08 | PF-10 |
 | Rutas protegidas del frontend | No aplica | PF-11, PF-12, PF-13 |
+| Diseño adaptable en celular | No aplica | PF-17 |
 
-Las pruebas en navegador corren en Chromium de escritorio. La búsqueda y la compra completa se repiten en tamaño celular (Pixel 7) para revisar el diseño adaptable (RNF-L&F-04). El navegador usa español de México y la zona horaria de Torreón; gracias a eso PF-10 encontró que el panel mostraba la fecha de entrega un día antes (defecto #79).
+Las pruebas en navegador corren en Chromium de escritorio. La búsqueda y la compra completa se repiten en tamaño celular (Pixel 7), y PF-17 revisa que ninguna página se desborde a lo ancho en tres tamaños de celular, para cubrir el diseño adaptable (RNF-L&F-04). El navegador usa español de México y la zona horaria de Torreón; gracias a eso PF-10 encontró que el panel mostraba la fecha de entrega un día antes (defecto #79).
 
 Las corrimos tres veces seguidas sin fallas intermitentes antes de agregarlas al CI. Si una prueba falla, Playwright guarda una captura, un video y la traza de la ejecución.
 
@@ -3581,16 +3582,16 @@ La prueba PS-11 encontró que buscar `%` o `_` devolvía todos los productos, po
 
 ## 6. Casos de prueba
 
-Los 60 casos están documentados en [docs/casos-de-prueba.md](docs/casos-de-prueba.md) con ID, descripción, precondiciones, pasos, resultado esperado, resultado obtenido y estado. Cada uno corresponde a una prueba automatizada con el mismo ID en su nombre, así que se puede buscar en el código.
+Los 61 casos están documentados en [docs/casos-de-prueba.md](docs/casos-de-prueba.md) con ID, descripción, precondiciones, pasos, resultado esperado, resultado obtenido y estado. Cada uno corresponde a una prueba automatizada con el mismo ID en su nombre, así que se puede buscar en el código.
 
 | Tipo | Casos | Ejecuciones | Aprobadas |
 | --- | --- | --- | --- |
 | Integración (PI) | 11 | 11 | 11 |
 | Autenticación (PA) | 10 | 10 | 10 |
 | Seguridad (PS) | 16 | 37 | 37 |
-| Funcionales en navegador (PF) | 16 | 18 | 18 |
+| Funcionales en navegador (PF) | 17 | 19 | 19 |
 | Posteriores al despliegue (PD) | 7 | 14 | 14 |
-| Total | 60 | 90 | 90 |
+| Total | 61 | 91 | 91 |
 
 Algunos casos tienen más ejecuciones que casos porque se repiten para varias rutas (PS-01, PS-07 y PS-08) o en dos dispositivos (PF-04, PF-05 y todos los PD). Además se ejecutan las 310 pruebas unitarias.
 
@@ -3625,14 +3626,15 @@ Todos los defectos están en GitHub como [issues con la etiqueta `bug`](https://
 | [#76](https://github.com/jruachomartinez-design/Back-end_Floreria/issues/76) | La búsqueda trata `%` y `_` como comodines | Baja | Prueba de seguridad PS-11 | Cerrado | PR #77: se escapan los comodines antes de consultar. |
 | [#79](https://github.com/jruachomartinez-design/Back-end_Floreria/issues/79) | El panel muestra la fecha de entrega un día antes | Alta | Prueba E2E PF-10 | Cerrado | PR #80: las fechas de entrega se tratan como fechas locales y no en UTC. |
 | [#84](https://github.com/jruachomartinez-design/Back-end_Floreria/issues/84) | El primer despliegue en Render falla al instalar dependencias | Alta | Primer despliegue | Cerrado | PR #81: versión de pnpm fija e instalación de las herramientas de compilación. |
+| [#86](https://github.com/jruachomartinez-design/Back-end_Floreria/issues/86) | La página de inicio se desborda a lo ancho en celular | Media | Prueba manual del sitio publicado en Android y iPhone | Cerrado | PR de este cambio: la foto de la sección de filosofía no tenía tamaño propio y estiraba la página. Se agregó la prueba PF-17. |
 
 | Severidad | Cantidad | Abiertos |
 | --- | --- | --- |
 | Crítica | 3 | 0 |
 | Alta | 6 | 0 |
-| Media | 3 | 0 |
+| Media | 4 | 0 |
 | Baja | 2 | 0 |
-| Total | 14 | 0 |
+| Total | 15 | 0 |
 
 Lo que aprendimos: los tres defectos críticos eran de autorización y los encontramos revisando el código, no usando la aplicación, porque desde la interfaz todo se veía bien. Por eso las pruebas de seguridad atacan la API directamente y no a través de la interfaz. También vimos que varios defectos solo aparecen en condiciones distintas a las de desarrollo: una base vacía (#75), otra zona horaria (#79) o el servidor de producción (#84). Esto nos llevó a usar una base desechable en las pruebas, a fijar la zona horaria del navegador y a agregar las pruebas posteriores al despliegue.
 
@@ -3644,7 +3646,7 @@ El pipeline está en `.github/workflows/ci.yml` y se ejecuta en cada Pull Reques
 | --- | --- | --- |
 | Backend (build y pruebas) | Instala con `pnpm install --frozen-lockfile`, compila y ejecuta las 310 pruebas unitarias con cobertura. | Artefacto `cobertura-backend` con el reporte HTML. |
 | Integración y seguridad | Levanta un contenedor de PostgreSQL 16, aplica las migraciones y ejecuta las 58 pruebas PI, PA y PS. | Log del job. |
-| E2E en navegador | Levanta PostgreSQL, la API de pruebas y Vite, e instala Chromium para ejecutar las 18 pruebas de Playwright. | Artefacto `reporte-playwright` con capturas, videos y trazas. |
+| E2E en navegador | Levanta PostgreSQL, la API de pruebas y Vite, e instala Chromium para ejecutar las 19 pruebas de Playwright. | Artefacto `reporte-playwright` con capturas, videos y trazas. |
 | Frontend (build) | `npm ci` y compilación de producción de Vite. | Log del job. |
 
 La entrega continua funciona así:
@@ -3741,9 +3743,9 @@ La cuenta de administrador no se publica porque el repositorio es público y dar
 | --- | --- |
 | Pruebas unitarias | 310 aprobadas, 92.6 % de líneas y 93.3 % de funciones |
 | Integración, autenticación y seguridad | 58 aprobadas |
-| E2E en navegador | 18 aprobadas |
+| E2E en navegador | 19 aprobadas |
 | Posteriores al despliegue | 14 aprobadas |
-| Defectos | 14 registrados, 14 cerrados |
+| Defectos | 15 registrados, 15 cerrados |
 | CI/CD | 4 jobs por PR, despliegue automático en Render y Vercel |
 | Producción | En línea con HTTPS, logging y endpoint de salud |
 

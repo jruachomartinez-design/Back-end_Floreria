@@ -210,10 +210,7 @@
         </div>
 
         <div class="philosophy-media atelier-img">
-          <img
-    :src="imagenFlores"
-    alt="imagenes nuestras flores"
-  /> 
+          <img :src="imagenFlores" alt="Arreglo de rosas y orquídeas del atelier" />
           <blockquote class="quote-card">
             <p>
               “Cada ramo es una poesía visual donde conviven tallos vivos y calidez humana.”
@@ -749,10 +746,15 @@ const beneficios = [
 }
 
 .philosophy-grid {
-    display: grid;
+  display: grid;
   grid-template-columns: 1fr 0.85fr;
   gap: 3rem;
   align-items: center;
+}
+
+/* Sin esto, la foto (más ancha que la pantalla) estira la columna del grid en celular. */
+.philosophy-grid > * {
+  min-width: 0;
 }
 
 .eyebrow-gold {
@@ -784,15 +786,16 @@ const beneficios = [
 }
 
 .philosophy-media {
- position: relative;
+  position: relative;
   max-width: 400px;
   margin-left: auto;
 }
 
-.atelier-img {
+.atelier-img img {
   width: 100%;
   height: auto;
   display: block;
+  object-fit: cover;
   border-radius: 8px;
   box-shadow: 0 16px 38px rgba(24, 44, 34, 0.08);
 }
@@ -878,7 +881,11 @@ const beneficios = [
     padding: 2.2rem 1.5rem;
   }
 
-  .atelier-img {
+  .philosophy-media {
+    max-width: 100%;
+  }
+
+  .atelier-img img {
     height: 265px;
   }
 
