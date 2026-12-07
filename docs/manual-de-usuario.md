@@ -16,10 +16,7 @@ Florería Zantedeschia, tienda en línea y panel de administración. Este manual
 
 ## 1. Acceso a la aplicación
 
-| Qué | Dirección |
-| --- | --- |
-| Tienda (clientes) | https://floreria-zantedeschia.vercel.app |
-| Panel de administración | https://floreria-zantedeschia.vercel.app/admin |
+La tienda está en https://floreria-zantedeschia.vercel.app y el panel de administración en https://floreria-zantedeschia.vercel.app/admin.
 
 Funciona en cualquier navegador actual (Chrome, Edge, Firefox o Safari), en computadora y en celular. No hay que instalar nada.
 
@@ -27,23 +24,15 @@ El servidor está en el plan gratuito de Render y se apaga tras 15 minutos sin v
 
 ## 2. Cuentas y datos de prueba
 
-| Rol | Correo | Contraseña |
-| --- | --- | --- |
-| Cliente de demostración | `cliente.demo@example.com` | `Demo2026Flores` |
-| Administrador | Se entrega al docente por separado | Se entrega al docente por separado |
+Para entrar como cliente se puede usar la cuenta de demostración `cliente.demo@example.com` con la contraseña `Demo2026Flores`. La cuenta de administrador se entrega al docente por separado.
 
-La cuenta de administrador no se publica porque el repositorio es público y cualquiera podría entrar al panel y modificar productos o pedidos reales. El docente la recibe junto con la entrega; si alguien más del equipo la necesita, la pide al Scrum Master.
+No la publicamos porque el repositorio es público y cualquiera podría entrar al panel y modificar productos o pedidos reales. El docente la recibe junto con la entrega; si alguien más del equipo la necesita, la pide al Scrum Master.
 
 También se puede crear una cuenta nueva de cliente desde la opción de registro (sección 3).
 
-El pago con tarjeta funciona en modo de prueba de Stripe, así que no se hacen cargos reales:
+El pago con tarjeta funciona en modo de prueba de Stripe, así que no se hacen cargos reales.
 
-| Dato | Valor |
-| --- | --- |
-| Número de tarjeta | `4242 4242 4242 4242` (pago aprobado) |
-| Tarjeta rechazada, para probar el error | `4000 0000 0000 0002` |
-| Fecha de vencimiento | Cualquier fecha futura, por ejemplo `12/30` |
-| CVC | Cualquier número de 3 dígitos |
+Para un pago aprobado usa la tarjeta `4242 4242 4242 4242`, y para probar un rechazo, `4000 0000 0000 0002`. En la fecha de vencimiento va cualquier fecha futura (por ejemplo `12/30`) y en el CVC cualquier número de 3 dígitos.
 
 ## 3. Cliente: crear cuenta e iniciar sesión
 
@@ -168,12 +157,10 @@ La tarjeta Sesiones activas muestra cada dispositivo donde tienes la cuenta abie
 
 ## 7. Recuperar la contraseña
 
-Desde el login presiona ¿Olvidaste tu contraseña?, o entra a `/restablecer-contrasena`. Hay dos formas:
+Desde el login presiona ¿Olvidaste tu contraseña?, o entra a `/restablecer-contrasena`. Hay dos formas.
 
-| Forma | Pasos |
-| --- | --- |
-| Por correo | Escribe tu correo. Llega un enlace que dura 30 minutos y sirve una sola vez; ábrelo y escribe la nueva contraseña. |
-| Pregunta secreta | En la pestaña Pregunta secreta escribe tu correo, responde tu pregunta y escribe la nueva contraseña. Solo funciona si la configuraste antes en tu perfil. |
+- Por correo: escribe tu correo y te llega un enlace que dura 30 minutos y sirve una sola vez. Ábrelo y escribe la nueva contraseña.
+- Por pregunta secreta: en la pestaña Pregunta secreta escribe tu correo, responde tu pregunta y escribe la nueva contraseña. Solo funciona si la configuraste antes en tu perfil.
 
 | Por correo | Por pregunta secreta |
 | --- | --- |
@@ -181,7 +168,7 @@ Desde el login presiona ¿Olvidaste tu contraseña?, o entra a `/restablecer-con
 
 Con cualquiera de las dos, al cambiar la contraseña se cierran todas tus sesiones y hay que volver a iniciar sesión.
 
-Por ahora el servidor de correo no está configurado en producción, así que el enlace no llega al buzón; el equipo lo puede consultar en el registro del servidor. La recuperación por pregunta secreta sí funciona completa.
+Los correos los envía Florería Zantedeschia y pueden tardar uno o dos minutos. Si no aparece en la bandeja de entrada, revisa la carpeta de spam.
 
 ## 8. Administrador: panel de la florería
 
@@ -205,13 +192,10 @@ El menú Pedidos muestra cuántos faltan por atender. Cada 30 segundos se revisa
 
 En Inventario se administran las flores:
 
-| Acción | Cómo |
-| --- | --- |
-| Agregar | Agregar flor, llenar nombre, cantidad, precio, categoría, descripción y, si se quiere, la URL de una imagen; después Guardar. |
-| Editar | Botón Editar en la fila de la flor. |
-| Cambiar existencias | Editar la cantidad disponible. Cuando llega a 0 la flor aparece como agotada en la tienda. |
-| Eliminar | Botón Eliminar y confirmar. La flor deja de verse en la tienda, pero no se borra: los pedidos anteriores la conservan. |
-| Restaurar | En el filtro de disponibilidad elegir Eliminado y presionar Restaurar. |
+- Para agregar una flor presiona Agregar flor, llena nombre, cantidad, precio, categoría, descripción y, si quieres, la URL de una imagen, y luego Guardar.
+- Para editarla, usa el botón Editar en su fila. Ahí mismo se cambian las existencias; cuando llegan a 0, la flor aparece como agotada en la tienda.
+- Para eliminarla, presiona Eliminar y confirma. La flor deja de verse en la tienda, pero no se borra, porque los pedidos anteriores la conservan.
+- Para restaurar una flor eliminada, elige Eliminado en el filtro de disponibilidad y presiona Restaurar.
 
 | Inventario | Agregar flor |
 | --- | --- |
@@ -248,12 +232,11 @@ En Mi cuenta el administrador edita sus datos y contraseña, activa la verificac
 
 ## 9. Problemas comunes
 
-| Situación | Qué hacer |
-| --- | --- |
-| El catálogo no carga o tarda mucho | El servidor estaba dormido; espera unos 50 segundos y recarga. |
-| "Correo o contraseña incorrectos" | Revisa mayúsculas en la contraseña. Si la olvidaste, usa la recuperación (sección 7). |
-| "Demasiados intentos" al iniciar sesión | Se superaron 5 intentos en un minuto; espera un minuto. |
-| Me regresó al login mientras usaba la página | La sesión se renueva sola cada 15 minutos. Si se cerró la sesión desde otro dispositivo o cambiaste la contraseña, hay que volver a entrar. |
-| No puedo agregar más piezas | No hay suficientes en existencia; la tienda no permite vender más de lo disponible. |
-| El pago con tarjeta no aparece | El pago con tarjeta requiere la llave de Stripe; mientras no esté configurada se puede usar Pagar en caja. |
-| Perdí el celular con la aplicación de verificación | Recupera la contraseña con la pregunta secreta o pide ayuda a la florería para desactivar la verificación. |
+- El catálogo no carga o tarda mucho: el servidor estaba dormido. Espera unos 50 segundos y recarga.
+- Sale "Correo o contraseña incorrectos": revisa las mayúsculas de la contraseña. Si la olvidaste, usa la recuperación (sección 7).
+- Sale "Demasiados intentos" al iniciar sesión: se superaron 5 intentos en un minuto; espera un minuto.
+- Me regresó al login mientras usaba la página: la sesión se renueva sola cada 15 minutos, pero si se cerró desde otro dispositivo o cambiaste la contraseña hay que volver a entrar.
+- No puedo agregar más piezas: no hay suficientes en existencia y la tienda no vende más de lo disponible.
+- No me llegó el correo de recuperación o de confirmación: espera un par de minutos y revisa la carpeta de spam. En la confirmación del pedido puedes usar Reenviar correo.
+- No aparece el pago con tarjeta: requiere la llave de Stripe; mientras no esté configurada se puede usar Pagar en caja.
+- Perdí el celular con la aplicación de verificación: recupera la contraseña con la pregunta secreta o pide ayuda a la florería para desactivar la verificación.
