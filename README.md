@@ -3122,49 +3122,43 @@ En esta unidad se presenta el incremento que construimos en los últimos sprints
 
 ## 1. Alineación con el MVP
 
-En la Unidad 1 todos los requerimientos funcionales aparecían como "Propuesto". Las siguientes tablas muestran su estado al cierre de esta unidad y en qué parte del sistema se encuentra cada uno.
+En la Unidad 1 todos los requerimientos funcionales aparecían como "Propuesto". Al cierre de esta unidad todos quedaron implementados; el pago con pasarela funciona en modo de prueba. Abajo anotamos dónde quedó cada uno.
 
 ### 1.1. Cliente (RF-USER)
 
-| RF | Requerimiento | Estado | Dónde se implementa |
-| --- | --- | --- | --- |
-| RF-USER-01 | Crear cuenta | Implementado | `RegistroView` y `POST /auth/signup`. El teléfono es opcional y, si se captura, debe tener 10 dígitos. |
-| RF-USER-02 | Buscar productos | Implementado | `FloresView`, con búsqueda que no distingue acentos. |
-| RF-USER-03 | Detalle de producto | Implementado | `DetalleFlorView` y `GET /products/:id`. |
-| RF-USER-04 a 09 | Carrito: agregar, eliminar, deshacer, vaciar, aumentar y disminuir | Implementado | Store `carrito.js` de Pinia, guardado en `localStorage`. |
-| RF-USER-10 | Realizar compra | Implementado | `CompraEntregaView` y `CompraPagoView`. El servidor fija los precios y descuenta el stock al registrar el pedido. |
-| RF-USER-11 | Favoritos | Implementado | `FavoritosView` y `/product-favorites`. |
-| RF-USER-12 | Editar datos personales | Implementado | Tarjeta de información personal del perfil y `PATCH /auth/me`. Para guardar se pide la contraseña actual. |
-| RF-USER-13 | Direcciones de entrega | Implementado | Componente `DireccionesCliente.vue` dentro del perfil. |
-| RF-USER-14 | Cambiar credenciales | Implementado | Tarjeta "Seguridad & Acceso" del perfil. Al cambiar la contraseña se cierran las demás sesiones. Ahí mismo se activa MFA y se configura la pregunta secreta. |
-| RF-USER-15 | Iniciar sesión | Implementado | `IniciarSesionView`, con un segundo paso cuando la cuenta tiene MFA. |
-| RF-USER-16 | Pago con pasarela | Implementado en modo de prueba | `CompraPagoView` usa el formulario de Stripe (Payment Element), así que los datos de la tarjeta no pasan por nuestro servidor. Mercado Pago y OXXO se muestran como "próximamente". Ver [sección 7](#7-rutas-protegidas-del-backend). |
-| RF-USER-17 | Cerrar sesión | Implementado | `POST /auth/logout`, que revoca la sesión en el servidor. |
-| RF-USER-18 | Confirmación del pedido | Implementado | Al terminar la compra se envía al cliente un correo con el folio, la fecha y dirección de entrega, los productos y el total. `CompraConfirmacionView` permite reenviarlo. |
-| RF-USER-19 | Restablecer contraseña | Implementado | Por correo o por pregunta secreta ([sección 6](#6-recuperación-de-contraseña)). |
+- RF-USER-01, crear cuenta: `RegistroView` y `POST /auth/signup`. El teléfono es opcional y, si se captura, debe tener 10 dígitos.
+- RF-USER-02, buscar productos: `FloresView`, con búsqueda que no distingue acentos.
+- RF-USER-03, detalle de producto: `DetalleFlorView` y `GET /products/:id`.
+- RF-USER-04 a 09, carrito (agregar, eliminar, deshacer, vaciar, aumentar y disminuir): store `carrito.js` de Pinia, guardado en `localStorage`.
+- RF-USER-10, realizar compra: `CompraEntregaView` y `CompraPagoView`. El servidor fija los precios y descuenta el stock al registrar el pedido.
+- RF-USER-11, favoritos: `FavoritosView` y `/product-favorites`.
+- RF-USER-12, editar datos personales: tarjeta de información personal del perfil y `PATCH /auth/me`. Para guardar se pide la contraseña actual.
+- RF-USER-13, direcciones de entrega: componente `DireccionesCliente.vue` dentro del perfil.
+- RF-USER-14, cambiar credenciales: tarjeta "Seguridad & Acceso" del perfil. Al cambiar la contraseña se cierran las demás sesiones. Ahí mismo se activa MFA y se configura la pregunta secreta.
+- RF-USER-15, iniciar sesión: `IniciarSesionView`, con un segundo paso cuando la cuenta tiene MFA.
+- RF-USER-16, pago con pasarela (modo de prueba): `CompraPagoView` usa el formulario de Stripe (Payment Element), así que los datos de la tarjeta no pasan por nuestro servidor. Mercado Pago y OXXO se muestran como "próximamente". Ver [sección 7](#7-rutas-protegidas-del-backend).
+- RF-USER-17, cerrar sesión: `POST /auth/logout`, que revoca la sesión en el servidor.
+- RF-USER-18, confirmación del pedido: al terminar la compra se envía al cliente un correo con el folio, la fecha y dirección de entrega, los productos y el total. `CompraConfirmacionView` permite reenviarlo.
+- RF-USER-19, restablecer contraseña: por correo o por pregunta secreta ([sección 6](#6-recuperación-de-contraseña)).
 
 ### 1.2. Administrador (RF-ADMIN)
 
-| RF | Requerimiento | Estado | Dónde se implementa |
-| --- | --- | --- | --- |
-| RF-ADMIN-01 / 02 | Iniciar y cerrar sesión en el panel | Implementado | `AdminIniciarSesionView`, que solo acepta el rol `admin`. Si un administrador entra por el login de clientes, se le redirige al panel y no puede abrir el carrito, los favoritos ni el proceso de compra. En "Mi cuenta" edita sus datos y contraseña, activa MFA y cierra sus sesiones. |
-| RF-ADMIN-03 a 07 | Consultar, crear, editar, eliminar (borrado lógico) y gestionar stock | Implementado | `AdminProductosView`. |
-| RF-ADMIN-08 / 09 | Lista y detalle de pedidos | Implementado | `AdminPedidosView` y `AdminPedidoDetalleView`. |
-| RF-ADMIN-10 | Notificación de pedidos nuevos | Implementado | El menú del panel consulta `GET /orders/notifications` cada 30 segundos y muestra cuántos pedidos nuevos hay, junto con un aviso que lleva al detalle. También se avisa por correo a los administradores una vez por pedido. |
-| RF-ADMIN-11 | Marcar pedido como atendido y contactar | Implementado | Cambio de estado y enlace a WhatsApp en el detalle del pedido. |
-| RF-ADMIN-12 | Restaurar producto eliminado | Implementado | Filtro de eliminados en `AdminProductosView`. |
-| RF-ADMIN-13 | CRUD de categorías | Implementado | `AdminCategoriasView`. No se puede borrar una categoría que tenga productos. |
-| RF-ADMIN-14 | Panel de resumen | Implementado | `AdminPanelView`. |
-| RF-ADMIN-15 | Restablecer contraseña | Implementado | Mismo flujo que RF-USER-19; al terminar, el administrador regresa al login del panel. |
+- RF-ADMIN-01 y 02, iniciar y cerrar sesión en el panel: `AdminIniciarSesionView`, que solo acepta el rol `admin`. Si un administrador entra por el login de clientes, se le redirige al panel y no puede abrir el carrito, los favoritos ni el proceso de compra. En "Mi cuenta" edita sus datos y contraseña, activa MFA y cierra sus sesiones.
+- RF-ADMIN-03 a 07, consultar, crear, editar, eliminar (borrado lógico) y gestionar stock: `AdminProductosView`.
+- RF-ADMIN-08 y 09, lista y detalle de pedidos: `AdminPedidosView` y `AdminPedidoDetalleView`.
+- RF-ADMIN-10, notificación de pedidos nuevos: el menú del panel consulta `GET /orders/notifications` cada 30 segundos y muestra cuántos pedidos nuevos hay, junto con un aviso que lleva al detalle. También se avisa por correo a los administradores una vez por pedido.
+- RF-ADMIN-11, marcar pedido como atendido y contactar: cambio de estado y enlace a WhatsApp en el detalle del pedido.
+- RF-ADMIN-12, restaurar producto eliminado: filtro de eliminados en `AdminProductosView`.
+- RF-ADMIN-13, CRUD de categorías: `AdminCategoriasView`. No se puede borrar una categoría que tenga productos.
+- RF-ADMIN-14, panel de resumen: `AdminPanelView`.
+- RF-ADMIN-15, restablecer contraseña: mismo flujo que RF-USER-19; al terminar, el administrador regresa al login del panel.
 
 ## 2. Implementación: frontend, backend, integración y base de datos
 
-| Capa | Tecnología | Organización |
-| --- | --- | --- |
-| Frontend | Vue 3, Vite, Pinia, Vue Router | `frontend/src/views` (cliente, cuenta y admin), `services/` con un archivo por recurso, `stores/` para la sesión y el carrito, y `layouts/` para la tienda y el panel. |
-| Backend | NestJS 11, TypeORM, class-validator | Un módulo por recurso (`users`, `products`, `categories`, `orders`, `order_items`, `addresses`, `customer_addresses`, `product_favorites`, `roles`, `auth`, `payments`), cada uno con su controlador, servicio, DTOs y entidad. |
-| Base de datos | PostgreSQL en Aiven, con conexión SSL | Esquema versionado con 6 migraciones en `src/database/migrations`. |
-| Pruebas | Jest | 26 suites con 87 pruebas unitarias, que se ejecutan en el CI con cada PR. |
+- Frontend: Vue 3, Vite, Pinia y Vue Router. Las vistas están en `frontend/src/views` (cliente, cuenta y admin); `services/` tiene un archivo por recurso, `stores/` guarda la sesión y el carrito, y `layouts/` separa la tienda del panel.
+- Backend: NestJS 11, TypeORM y class-validator, con un módulo por recurso (`users`, `products`, `categories`, `orders`, `order_items`, `addresses`, `customer_addresses`, `product_favorites`, `roles`, `auth`, `payments`). Cada módulo tiene su controlador, servicio, DTOs y entidad.
+- Base de datos: PostgreSQL en Aiven con conexión SSL. El esquema está versionado con 6 migraciones en `src/database/migrations`.
+- Pruebas: Jest, con 26 suites y 87 pruebas unitarias que se ejecutan en el CI con cada PR.
 
 Para la integración, todas las llamadas del frontend pasan por `frontend/src/services/api.js`. Ahí se agrega el token a cada petición y se unifican los mensajes de error del backend. Cuando el servidor responde 401, se intenta renovar la sesión con el refresh token una sola vez y se repite la petición; si varias peticiones fallan al mismo tiempo, comparten esa misma renovación. Si no se logra renovar, se cierra la sesión.
 
@@ -3172,16 +3166,16 @@ En la base de datos agregamos la migración `1796600000000-AddSessionsMfaRecover
 
 ## 3. Patrones de diseño
 
-| Patrón | Dónde | Por qué lo usamos |
-| --- | --- | --- |
-| Repository | Servicios de NestJS con `@InjectRepository` (TypeORM) | Los servicios no escriben SQL; el acceso a datos queda en el repositorio. En las pruebas unitarias el repositorio se sustituye por uno simulado (`src/testing/mock-repository.ts`), así que no se necesita la base de datos. |
-| Inyección de dependencias (Singleton) | Contenedor de NestJS: `AuthService`, `SessionsService`, `MfaService`, `MailService`, `PaymentsService` | Cada servicio se crea una sola vez y se inyecta donde se necesita, lo que facilita reemplazarlo en las pruebas. |
-| Factory | Proveedor `STRIPE_CLIENT` en `PaymentsModule` | Crea el cliente de Stripe a partir de la configuración. Si no hay llave, o la llave no es de prueba, no se crea el cliente y solo se desactiva el pago con tarjeta. |
-| Chain of Responsibility / Decorator | Guards (`JwtAuthGuard`, `RolesGuard`, `ThrottlerGuard`) y decoradores (`@Roles`, `@CurrentUser`, `@Throttle`, `@IsStrongPassword`, `@IsMxPhone`) | La seguridad y las validaciones se declaran sobre cada ruta o campo en vez de repetirse dentro de cada método. Cada guard decide si la petición sigue o se rechaza. |
-| DTO | Carpetas `src/*/dto` con class-validator, y `@Exclude` en la entidad `User` | Define qué datos entran y salen de la API. Los campos que no están en el DTO se descartan y los hashes nunca se devuelven en una respuesta. |
-| Strategy | `MailService` | Según la configuración, el correo se envía por SMTP o se escribe en el log del servidor. El resto del código no cambia entre desarrollo y producción. |
-| Facade | `frontend/src/services/*.js` sobre `api.js` | Las vistas llaman funciones como `crearPedido()` sin preocuparse por URLs, cabeceras ni renovación de tokens. |
-| Observer | Stores de Pinia (`auth.js`, `carrito.js`) | La barra de navegación, el carrito y el perfil se actualizan solos cuando cambia el estado. |
+Estos son los patrones que usamos y la razón de cada uno:
+
+- Repository. Los servicios de NestJS reciben el repositorio de TypeORM con `@InjectRepository` y no escriben SQL. En las pruebas unitarias ese repositorio se cambia por uno simulado (`src/testing/mock-repository.ts`), así que no hace falta la base de datos.
+- Inyección de dependencias (Singleton). El contenedor de NestJS crea una sola vez `AuthService`, `SessionsService`, `MfaService`, `MailService` y `PaymentsService` y los inyecta donde se necesitan, lo que facilita reemplazarlos en las pruebas.
+- Factory. El proveedor `STRIPE_CLIENT` de `PaymentsModule` crea el cliente de Stripe a partir de la configuración. Si no hay llave, o la llave no es de prueba, no se crea y solo se desactiva el pago con tarjeta.
+- Chain of Responsibility y Decorator. Los guards (`JwtAuthGuard`, `RolesGuard`, `ThrottlerGuard`) y los decoradores (`@Roles`, `@CurrentUser`, `@Throttle`, `@IsStrongPassword`, `@IsMxPhone`) declaran la seguridad y las validaciones sobre cada ruta o campo. Cada guard decide si la petición sigue o se rechaza.
+- DTO. Las carpetas `src/*/dto` con class-validator, junto con `@Exclude` en la entidad `User`, definen qué entra y qué sale de la API. Los campos que no están en el DTO se descartan y los hashes nunca se devuelven.
+- Strategy. `MailService` envía el correo por SMTP o lo escribe en el log según la configuración, sin que el resto del código cambie entre desarrollo y producción.
+- Facade. Los archivos de `frontend/src/services/` envuelven a `api.js`, así que las vistas llaman funciones como `crearPedido()` sin preocuparse por URLs, cabeceras ni renovación de tokens.
+- Observer. Los stores de Pinia (`auth.js`, `carrito.js`) hacen que la barra de navegación, el carrito y el perfil se actualicen solos cuando cambia el estado.
 
 ## 4. Autenticación: usuario, contraseña, JWT y MFA
 
@@ -3196,20 +3190,17 @@ En la base de datos agregamos la migración `1796600000000-AddSessionsMfaRecover
 
 Cada inicio de sesión crea un registro en `user_sessions` con el hash del refresh token, el navegador, la IP, la última actividad y la fecha de expiración.
 
-| Acción | Endpoint | Resultado |
-| --- | --- | --- |
-| Ver sesiones | `GET /auth/sessions` | Lista de dispositivos con sesión abierta; se marca la actual. |
-| Cerrar una sesión | `DELETE /auth/sessions/:id` | Revoca esa sesión. |
-| Cerrar las demás | `DELETE /auth/sessions` | Revoca todas excepto la actual. |
+Con `GET /auth/sessions` el usuario ve los dispositivos con sesión abierta, con la actual marcada. Puede cerrar una en particular con `DELETE /auth/sessions/:id` o todas menos la actual con `DELETE /auth/sessions`.
 
 Cerrar una sesión desde otro dispositivo tiene efecto de inmediato, porque `JwtAuthGuard` revisa en cada petición que la sesión del token siga activa. El refresh token cambia cada vez que se usa, y si alguien intenta usar uno anterior se revoca la sesión completa, ya que eso indica que el token pudo haber sido copiado. En el frontend, la tarjeta "Sesiones activas" del perfil muestra los dispositivos y permite cerrarlos.
 
 ## 6. Recuperación de contraseña
 
-| Método | Flujo | Controles de seguridad |
-| --- | --- | --- |
-| Correo electrónico | `POST /auth/password/forgot` envía un enlace a `/restablecer-contrasena`, y `POST /auth/password/reset` guarda la nueva contraseña. | El token es aleatorio (32 bytes), se guarda como hash SHA-256, sirve una sola vez y vence en 30 minutos. La respuesta es la misma exista o no el correo, para no revelar qué cuentas están registradas. |
-| Pregunta secreta | Se configura en el perfil confirmando la contraseña actual. Para recuperar se usan `POST /auth/password/question` y `POST /auth/password/reset-with-answer`. | La respuesta se guarda con bcrypt y se compara sin tomar en cuenta acentos ni mayúsculas. |
+Hay dos formas de recuperar la contraseña.
+
+Por correo, `POST /auth/password/forgot` envía un enlace a `/restablecer-contrasena` y `POST /auth/password/reset` guarda la nueva contraseña. El token es aleatorio (32 bytes), se guarda como hash SHA-256, sirve una sola vez y vence en 30 minutos. La respuesta es la misma exista o no el correo, para no revelar qué cuentas están registradas.
+
+Por pregunta secreta, el usuario la configura en su perfil confirmando su contraseña actual, y para recuperar se usan `POST /auth/password/question` y `POST /auth/password/reset-with-answer`. La respuesta se guarda con bcrypt y se compara sin tomar en cuenta acentos ni mayúsculas.
 
 Con cualquiera de los dos métodos, al cambiar la contraseña se cierran todas las sesiones del usuario, y estas rutas permiten como máximo 5 intentos por minuto. Mientras no se configure el servidor de correo (variables `SMTP_*`), el enlace se escribe en el log del backend, lo que nos permitió probar el flujo en desarrollo. El envío real lo configuramos en la Unidad 4 con Brevo (ver la [sección 9 de la Unidad 4](#9-despliegue-en-producción)).
 
@@ -3235,16 +3226,14 @@ El pago con tarjeta funciona así: `POST /payments/intent` calcula el total a pa
 
 ## 8. Prácticas de seguridad (OWASP Top 10 2021)
 
-| Riesgo OWASP | Medidas aplicadas |
-| --- | --- |
-| A01 Control de acceso roto | Guards por ruta, validación de rol, filtro por dueño y respuesta 404 en recursos ajenos. El cliente no puede elegir el `userId`, los precios ni el estado del pedido; solo el servidor marca un pedido como pagado, después de verificar el cobro con Stripe. |
-| A02 Fallas criptográficas | bcrypt para contraseñas y respuestas secretas, SHA-256 para los tokens de sesión y de recuperación, AES-256-GCM para los secretos TOTP y SSL en la conexión a la base de datos. |
-| A03 Inyección | Consultas parametrizadas de TypeORM y `ValidationPipe` global con `whitelist`, que descarta los campos que no están declarados en el DTO. |
-| A04 Diseño inseguro | Respuestas genéricas en la recuperación de contraseña, tokens de un solo uso con expiración y cierre de sesiones al cambiar la contraseña. |
-| A05 Configuración insegura | `helmet` (CSP, HSTS, `X-Frame-Options`, `nosniff`), CORS limitado a `FRONTEND_URL` y secretos únicamente en `.env`. |
-| A07 Fallas de identificación y autenticación | MFA, política de contraseñas, límite de peticiones (100 por minuto en general y 5 por minuto en autenticación) y rotación del refresh token con detección de reutilización. |
-| A08 Integridad de software y datos | CI con `pnpm install --frozen-lockfile` y `npm ci`, y todo cambio a `main` por PR con plantilla. |
-| A09 Registro y monitoreo | Parcial. Los errores no controlados devuelven un 500 genérico sin detalles internos y se registran en la consola del servidor. No contamos con monitoreo centralizado; queda pendiente para cuando se despliegue. |
+- A01 Control de acceso roto: guards por ruta, validación de rol, filtro por dueño y respuesta 404 en recursos ajenos. El cliente no puede elegir el `userId`, los precios ni el estado del pedido; solo el servidor marca un pedido como pagado, después de verificar el cobro con Stripe.
+- A02 Fallas criptográficas: bcrypt para contraseñas y respuestas secretas, SHA-256 para los tokens de sesión y de recuperación, AES-256-GCM para los secretos TOTP y SSL en la conexión a la base de datos.
+- A03 Inyección: consultas parametrizadas de TypeORM y `ValidationPipe` global con `whitelist`, que descarta los campos que no están declarados en el DTO.
+- A04 Diseño inseguro: respuestas genéricas en la recuperación de contraseña, tokens de un solo uso con expiración y cierre de sesiones al cambiar la contraseña.
+- A05 Configuración insegura: `helmet` (CSP, HSTS, `X-Frame-Options`, `nosniff`), CORS limitado a `FRONTEND_URL` y secretos únicamente en `.env`.
+- A07 Fallas de identificación y autenticación: MFA, política de contraseñas, límite de peticiones (100 por minuto en general y 5 por minuto en autenticación) y rotación del refresh token con detección de reutilización.
+- A08 Integridad de software y datos: CI con `pnpm install --frozen-lockfile` y `npm ci`, y todo cambio a `main` por PR con plantilla.
+- A09 Registro y monitoreo: parcial. Los errores no controlados devuelven un 500 genérico sin detalles internos y se registran en la consola del servidor. No contamos con monitoreo centralizado; queda pendiente para cuando se despliegue.
 
 ## 9. Control de versiones y políticas de Pull Request
 
@@ -3301,83 +3290,51 @@ Para generar un secreto se puede usar `node -e "console.log(require('crypto').ra
 
 ### 11.1. Cómo se aplicó Scrum
 
-Mantuvimos los roles definidos en la Unidad 1: Sergio Ortiz como Scrum Master y líder técnico, Luis Astorga como Product Owner y Developer, y Ariel Ruacho y Yuridia Reyes como Developers con enfoque en diseño UI/UX. Los eventos se adaptaron al calendario de clases:
+Mantuvimos los roles definidos en la Unidad 1: Sergio Ortiz como Scrum Master y líder técnico, Luis Astorga como Product Owner y Developer, y Ariel Ruacho y Yuridia Reyes como Developers con enfoque en diseño UI/UX. Los eventos los adaptamos al calendario de clases.
 
-| Evento | Cómo lo llevamos a cabo |
-| --- | --- |
-| Sprint Planning | En las clases de lunes y viernes elegíamos los issues del sprint y asignábamos responsables en GitHub. |
-| Daily Scrum | No tuvimos una reunión diaria formal. El seguimiento lo hacíamos por el grupo de WhatsApp del equipo, donde compartíamos avances, bloqueos, errores encontrados y pendientes. |
-| Sprint Review | En clase presentábamos el avance y recibíamos retroalimentación del docente y del equipo; las correcciones las trabajábamos en casa. |
-| Sprint Retrospective | De manera informal, en clase y por el grupo. Las decisiones se reflejaron en cambios de proceso, como dejar de usar la rama `develop` y, en esta unidad, agregar la plantilla de PR y el CI. |
-| Artefactos | El Product Backlog y el Sprint Backlog se llevaron como issues de GitHub (37 issues, del #1 al #37). La documentación la redactamos en conjunto en Google Drive o se enviaba por partes al grupo, y después se integró al README. |
-| Definition of Done | El criterio general de terminado de la Unidad 1, que ahora forma parte de la plantilla de PR y que el CI revisa en parte de forma automática. |
+Para el Sprint Planning usábamos las clases de lunes y viernes: ahí elegíamos los issues del sprint y asignábamos responsables en GitHub. No tuvimos un Daily Scrum formal; el seguimiento diario lo hacíamos en el grupo de WhatsApp del equipo, donde compartíamos avances, bloqueos, errores y pendientes.
+
+La Sprint Review era la presentación del avance en clase, con retroalimentación del docente y del equipo, y las correcciones las trabajábamos en casa. La retrospectiva fue informal, en clase y por el grupo, pero sí cambió cómo trabajamos: dejamos de usar la rama `develop` y, en esta unidad, agregamos la plantilla de PR y el CI.
+
+El Product Backlog y el Sprint Backlog los llevamos como issues de GitHub (37 issues, del #1 al #37). La documentación la redactamos en conjunto en Google Drive o se mandaba por partes al grupo, y después la integramos al README. Como Definition of Done usamos el criterio general de terminado de la Unidad 1, que ahora forma parte de la plantilla de PR y que el CI revisa en parte de forma automática.
 
 ### 11.2. Sprints según los issues de GitHub
 
 Las fechas se tomaron de la creación y cierre de los issues y de la fusión de los PRs.
 
-| Sprint | Periodo (2026) | Objetivo | Issues / PRs | Resultado |
-| --- | --- | --- | --- | --- |
-| 1 | 20 al 21 de septiembre | Análisis inicial del problema | #1, #2 | Cerrados |
-| 2 | 21 de septiembre al 12 de noviembre | Requerimientos, MVP y diseño conceptual y visual (Unidades 1 y 2) | #3 a #9 | Cerrados el 12 de noviembre |
-| 3 | 12 al 21 de noviembre | Repositorio, entorno, base de datos, entidades, registro, autenticación y carrito en el backend | #10 a #12, #14, #15, #17, #19, #22 a #24; PR #34 | Cerrados entre el 13 y el 21 de noviembre |
-| 4 | 22 al 29 de noviembre | Productos, login, refresh token, módulo de administración e inicio del frontend | #16, #18, #20, #21; PRs #36, #38 a #40 | Cerrados entre el 28 y el 29 de noviembre; #35 y #37 (vistas) pasaron al siguiente sprint |
-| 5 | 30 de noviembre al 6 de diciembre | Vistas del cliente conectadas al backend | PRs #41 a #53 | 13 PRs fusionados |
-| 6 | 6 de diciembre | Panel de administración conectado, seguridad (MFA, multisesión y recuperación), rutas protegidas, CI, pago con Stripe, correos de confirmación y documentación | Issues #13, #25 a #33, #35 y #37; PRs #54 a #62 | Issues cerrados y 9 PRs fusionados |
+1. Sprint 1 (20 al 21 de septiembre): análisis inicial del problema. Issues #1 y #2, cerrados.
+2. Sprint 2 (21 de septiembre al 12 de noviembre): requerimientos, MVP y diseño conceptual y visual, que corresponde a las Unidades 1 y 2. Issues #3 a #9, cerrados el 12 de noviembre.
+3. Sprint 3 (12 al 21 de noviembre): repositorio, entorno, base de datos, entidades, registro, autenticación y carrito en el backend. Issues #10 a #12, #14, #15, #17, #19 y #22 a #24, y el PR #34; se cerraron entre el 13 y el 21 de noviembre.
+4. Sprint 4 (22 al 29 de noviembre): productos, login, refresh token, módulo de administración e inicio del frontend. Issues #16, #18, #20 y #21, y los PRs #36 y #38 a #40, cerrados entre el 28 y el 29 de noviembre. Las vistas (#35 y #37) pasaron al siguiente sprint.
+5. Sprint 5 (30 de noviembre al 6 de diciembre): vistas del cliente conectadas al backend, con 13 PRs fusionados (#41 a #53).
+6. Sprint 6 (6 de diciembre): panel de administración conectado, seguridad (MFA, multisesión y recuperación), rutas protegidas, CI, pago con Stripe, correos de confirmación y documentación. Se cerraron los issues #13, #25 a #33, #35 y #37, y se fusionaron 9 PRs (#54 a #62).
 
 ### 11.3. Análisis de riesgos por sprint
 
 Usamos la misma escala de la Unidad 1: impacto (I) y probabilidad (P) del 1 al 5, y riesgo (R) = impacto × probabilidad (Bajo de 1 a 6, Medio de 8 a 12 y Alto de 15 a 25).
 
-**Sprint 1. Análisis**
-
-| Riesgo | I | P | R | Mitigación |
-| --- | --- | --- | --- | --- |
-| Errores en el análisis del negocio | 5 | 2 | 10 | La problemática se basó en el negocio real y el MVP se limitó a lo indispensable. |
-| Cronograma poco realista | 3 | 3 | 9 | Se priorizó el MVP y las funciones secundarias quedaron fuera del alcance. |
-
-**Sprint 2. Requerimientos y diseño**
-
-| Riesgo | I | P | R | Mitigación |
-| --- | --- | --- | --- | --- |
-| Cambios imprevistos en los requerimientos | 3 | 2 | 6 | Requerimientos con criterios de aceptación y prototipo en Figma antes de programar. |
-| Falta o errores en la documentación | 4 | 2 | 8 | Redacción en conjunto en Google Drive y revisión en clase. |
-| Sprint largo (siete semanas) sin una versión ejecutable | 3 | 3 | 9 | Sucedió: el desarrollo comenzó hasta noviembre. Lo compensamos con sprints más cortos a partir del sprint 3. |
-
-**Sprint 3. Backend base**
-
-| Riesgo | I | P | R | Mitigación |
-| --- | --- | --- | --- | --- |
-| Retraso por aprender NestJS y TypeORM | 2 | 3 | 6 | Trabajo en pares en los issues base (#11, #12 y #14). |
-| Esquema de base de datos distinto entre integrantes | 4 | 3 | 12 | Base compartida en Aiven y esquema versionado con migraciones. |
-| Secretos expuestos en el repositorio | 5 | 2 | 10 | `.env` en `.gitignore` y conexión SSL con un certificado que no se versiona. |
-
-**Sprint 4. Productos, autenticación e inicio del frontend**
-
-| Riesgo | I | P | R | Mitigación |
-| --- | --- | --- | --- | --- |
-| Conflictos de integración entre backend y frontend | 4 | 3 | 12 | El frontend vive en `frontend/` dentro del mismo repositorio y los DTOs definen el formato de la API. |
-| Errores en la priorización de tareas | 2 | 3 | 6 | Las vistas (#35 y #37) se movieron al sprint 5 para terminar primero la API. |
-| Expiración del token mientras se usa la aplicación | 3 | 3 | 9 | Refresh token (#20). |
-
-**Sprint 5. Integración de vistas**
-
-| Riesgo | I | P | R | Mitigación |
-| --- | --- | --- | --- | --- |
-| Integración acumulada al final (13 PRs en tres días) | 4 | 4 | 16 | Sucedió: hubo conflictos de merge (PR #53), que resolvimos conservando las vistas conectadas al backend. |
-| Fusiones sin revisión registrada | 4 | 3 | 12 | Sucedió; lo corregimos en el sprint 6 con la plantilla de PR, el CI y la solicitud de protección de rama. |
-| Rutas del backend sin protección | 5 | 3 | 15 | Lo detectamos en la revisión del sprint 6 y lo corregimos con guards y filtro por dueño. |
-
-**Sprint 6. Seguridad, pagos y cierre**
-
-| Riesgo | I | P | R | Mitigación |
-| --- | --- | --- | --- | --- |
-| Que una migración dañe la base compartida | 5 | 2 | 10 | La migración solo agrega tablas y columnas, y la probamos completa antes de integrarla. |
-| Sesiones existentes invalidadas por el nuevo formato del token | 2 | 5 | 10 | Se avisó al equipo que bastaba con volver a iniciar sesión una vez. |
-| Recuperación por SMS o llamada sin presupuesto | 3 | 5 | 15 | Se implementaron el correo y la pregunta secreta; en la sección 6 se explica cómo podría agregarse después. |
-| Cobros reales por error en la pasarela de pago | 5 | 1 | 5 | El backend solo acepta llaves de prueba de Stripe y las llaves nunca se suben al repositorio. |
-| Correos que no llegan porque falta configurar SMTP | 3 | 4 | 12 | Mientras tanto, los correos se escriben en el log del servidor para poder probar los flujos. La configuración con Gmail queda pendiente. |
-| Poco tiempo para pruebas antes de la entrega | 4 | 3 | 12 | Pruebas unitarias en el CI y pruebas de punta a punta contra la base real y contra Stripe en modo de prueba. |
+| Sprint | Riesgo | I | P | R | Mitigación |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Errores en el análisis del negocio | 5 | 2 | 10 | La problemática se basó en el negocio real y el MVP se limitó a lo indispensable. |
+| 1 | Cronograma poco realista | 3 | 3 | 9 | Se priorizó el MVP y las funciones secundarias quedaron fuera del alcance. |
+| 2 | Cambios imprevistos en los requerimientos | 3 | 2 | 6 | Requerimientos con criterios de aceptación y prototipo en Figma antes de programar. |
+| 2 | Falta o errores en la documentación | 4 | 2 | 8 | Redacción en conjunto en Google Drive y revisión en clase. |
+| 2 | Sprint largo (siete semanas) sin una versión ejecutable | 3 | 3 | 9 | Sucedió: el desarrollo comenzó hasta noviembre. Lo compensamos con sprints más cortos a partir del sprint 3. |
+| 3 | Retraso por aprender NestJS y TypeORM | 2 | 3 | 6 | Trabajo en pares en los issues base (#11, #12 y #14). |
+| 3 | Esquema de base de datos distinto entre integrantes | 4 | 3 | 12 | Base compartida en Aiven y esquema versionado con migraciones. |
+| 3 | Secretos expuestos en el repositorio | 5 | 2 | 10 | `.env` en `.gitignore` y conexión SSL con un certificado que no se versiona. |
+| 4 | Conflictos de integración entre backend y frontend | 4 | 3 | 12 | El frontend vive en `frontend/` dentro del mismo repositorio y los DTOs definen el formato de la API. |
+| 4 | Errores en la priorización de tareas | 2 | 3 | 6 | Las vistas (#35 y #37) se movieron al sprint 5 para terminar primero la API. |
+| 4 | Expiración del token mientras se usa la aplicación | 3 | 3 | 9 | Refresh token (#20). |
+| 5 | Integración acumulada al final (13 PRs en tres días) | 4 | 4 | 16 | Sucedió: hubo conflictos de merge (PR #53), que resolvimos conservando las vistas conectadas al backend. |
+| 5 | Fusiones sin revisión registrada | 4 | 3 | 12 | Sucedió; lo corregimos en el sprint 6 con la plantilla de PR, el CI y la solicitud de protección de rama. |
+| 5 | Rutas del backend sin protección | 5 | 3 | 15 | Lo detectamos en la revisión del sprint 6 y lo corregimos con guards y filtro por dueño. |
+| 6 | Que una migración dañe la base compartida | 5 | 2 | 10 | La migración solo agrega tablas y columnas, y la probamos completa antes de integrarla. |
+| 6 | Sesiones existentes invalidadas por el nuevo formato del token | 2 | 5 | 10 | Se avisó al equipo que bastaba con volver a iniciar sesión una vez. |
+| 6 | Recuperación por SMS o llamada sin presupuesto | 3 | 5 | 15 | Se implementaron el correo y la pregunta secreta; en la sección 6 se explica cómo podría agregarse después. |
+| 6 | Cobros reales por error en la pasarela de pago | 5 | 1 | 5 | El backend solo acepta llaves de prueba de Stripe y las llaves nunca se suben al repositorio. |
+| 6 | Correos que no llegan porque falta configurar SMTP | 3 | 4 | 12 | Mientras tanto, los correos se escribían en el log del servidor para poder probar los flujos. Lo resolvimos en la Unidad 4 con Brevo. |
+| 6 | Poco tiempo para pruebas antes de la entrega | 4 | 3 | 12 | Pruebas unitarias en el CI y pruebas de punta a punta contra la base real y contra Stripe en modo de prueba. |
 
 ---
 
@@ -3385,14 +3342,12 @@ Usamos la misma escala de la Unidad 1: impacto (I) y probabilidad (P) del 1 al 5
 
 En esta unidad nos enfocamos en verificar que el sistema funciona y en ponerlo en línea. Escribimos un plan de pruebas y lo ejecutamos con pruebas automatizadas de cinco tipos: unitarias, de integración, funcionales en navegador, de seguridad y posteriores al despliegue. Registramos en GitHub cada defecto que encontramos, montamos un pipeline de CI/CD y desplegamos la aplicación en Vercel y Render con HTTPS, logging y un endpoint de salud. Al final se incluye el manual de usuario.
 
-| Recurso | Enlace |
-| --- | --- |
-| Tienda publicada | https://floreria-zantedeschia.vercel.app |
-| API publicada | https://floreria-backend-yblr.onrender.com ([estado](https://floreria-backend-yblr.onrender.com/health)) |
-| Casos de prueba detallados | [docs/casos-de-prueba.md](docs/casos-de-prueba.md) |
-| Manual de usuario | [docs/manual-de-usuario.md](docs/manual-de-usuario.md) |
-| Registro de defectos | [Issues con la etiqueta `bug`](https://github.com/jruachomartinez-design/Back-end_Floreria/issues?q=label%3Abug) |
-| Ejecuciones del CI | [GitHub Actions](https://github.com/jruachomartinez-design/Back-end_Floreria/actions/workflows/ci.yml) |
+- Tienda publicada: https://floreria-zantedeschia.vercel.app
+- API publicada: https://floreria-backend-yblr.onrender.com ([estado](https://floreria-backend-yblr.onrender.com/health))
+- Casos de prueba detallados: [docs/casos-de-prueba.md](docs/casos-de-prueba.md)
+- Manual de usuario: [docs/manual-de-usuario.md](docs/manual-de-usuario.md)
+- Registro de defectos: [issues con la etiqueta `bug`](https://github.com/jruachomartinez-design/Back-end_Floreria/issues?q=label%3Abug)
+- Ejecuciones del CI: [GitHub Actions](https://github.com/jruachomartinez-design/Back-end_Floreria/actions/workflows/ci.yml)
 
 ## 1. Plan de pruebas
 
@@ -3423,64 +3378,44 @@ Fuera del alcance:
 
 ### 1.3. Tipos de prueba
 
-| Tipo | Qué verifica | IDs | Herramienta | Cuándo se ejecuta |
-| --- | --- | --- | --- | --- |
-| Unitarias | Cada servicio, guard y controlador por separado, con la base de datos simulada | Por suite (`*.spec.ts`) | Jest | En cada PR y en cada push a `main` |
-| Integración | La API completa (validación, guards, servicios y TypeORM) contra una base PostgreSQL real con las migraciones aplicadas | PI-01 a PI-11 | Jest + Supertest | En cada PR |
-| Funcionales de autenticación | MFA, multisesión, refresh token y recuperación de contraseña desde la API | PA-01 a PA-10 | Jest + Supertest + otplib | En cada PR |
-| Seguridad | Ataques comunes contra la API, organizados por riesgo OWASP | PS-01 a PS-16 | Jest + Supertest | En cada PR |
-| Funcionales / E2E | Un navegador real usando la aplicación completa: Vue, API y PostgreSQL | PF-01 a PF-17 | Playwright | En cada PR |
-| Posteriores al despliegue | Que el sitio publicado responda, use HTTPS y mantenga la seguridad | PD-01 a PD-07 | Playwright | Después de cada despliegue |
+Usamos seis tipos de prueba. Todas, menos las posteriores al despliegue, corren en cada PR.
+
+1. Unitarias, con Jest. Prueban cada servicio, guard y controlador por separado, con la base de datos simulada. Se identifican por su suite (`*.spec.ts`) y corren también en cada push a `main`.
+2. Integración (PI-01 a PI-11), con Jest y Supertest. Prueban la API completa (validación, guards, servicios y TypeORM) contra un PostgreSQL real con las migraciones aplicadas.
+3. Funcionales de autenticación (PA-01 a PA-10), con Jest, Supertest y otplib. Cubren MFA, multisesión, refresh token y recuperación de contraseña desde la API.
+4. Seguridad (PS-01 a PS-16), con Jest y Supertest. Son ataques comunes contra la API, organizados por riesgo OWASP.
+5. Funcionales en navegador o E2E (PF-01 a PF-17), con Playwright. Un navegador real usa la aplicación completa: Vue, API y PostgreSQL.
+6. Posteriores al despliegue (PD-01 a PD-07), con Playwright. Revisan que el sitio publicado responda, use HTTPS y mantenga la seguridad. Se ejecutan después de cada despliegue.
 
 ### 1.4. Entornos
 
-| Entorno | Base de datos | Uso |
-| --- | --- | --- |
-| Pruebas automáticas (local y CI) | PostgreSQL 16 desechable. En el CI es un contenedor de GitHub Actions; en local, un PostgreSQL en el puerto 54329 | Integración, seguridad y E2E. Antes de empezar se borra el esquema y se corren las migraciones desde cero. |
-| Desarrollo | La base compartida del equipo en Aiven | Desarrollo y pruebas manuales. |
-| Producción | La misma base de Aiven, con conexión SSL | Pruebas posteriores al despliegue, solo de lectura. |
+Trabajamos con tres entornos. Las pruebas automáticas (integración, seguridad y E2E) usan un PostgreSQL 16 desechable: en el CI es un contenedor de GitHub Actions y en local un PostgreSQL en el puerto 54329. Antes de empezar se borra el esquema y se corren las migraciones desde cero. Para desarrollo y pruebas manuales usamos la base compartida del equipo en Aiven, y producción usa esa misma base con conexión SSL; ahí solo corren las pruebas posteriores al despliegue, que únicamente leen datos.
 
 Para no dañar datos reales por error, `test/support/env.ts` detiene las pruebas si la base configurada no es local (`localhost`, `127.0.0.1` o `postgres`). Además, las pruebas no dependen de servicios externos: el cobro de Stripe se reemplaza por un simulador (`FakeStripe`) y el correo se captura en memoria.
 
 ### 1.5. Herramientas
 
-| Herramienta | Para qué |
-| --- | --- |
-| Jest 30 y ts-jest | Pruebas unitarias, de integración y de seguridad del backend, y reporte de cobertura (Istanbul). |
-| Supertest | Peticiones HTTP a la API sin levantar un puerto. |
-| Playwright | Pruebas en navegador (Chromium de escritorio y celular Pixel 7), con capturas, video y trazas cuando algo falla. |
-| otplib | Generar códigos TOTP en las pruebas de MFA. |
-| GitHub Actions | Ejecutar todo en cada PR y guardar los reportes como artefactos. |
-| GitHub Issues | Registro y seguimiento de defectos con la etiqueta `bug`. |
+Para el backend usamos Jest 30 con ts-jest, que también genera el reporte de cobertura (Istanbul), y Supertest para hacer peticiones HTTP a la API sin levantar un puerto. Las pruebas de MFA generan sus códigos TOTP con otplib. En el navegador usamos Playwright con Chromium de escritorio y con el tamaño de un Pixel 7; cuando algo falla guarda capturas, video y trazas. GitHub Actions ejecuta todo en cada PR y guarda los reportes como artefactos, y los defectos los llevamos en GitHub Issues con la etiqueta `bug`.
 
 ### 1.6. Criterios de entrada, aceptación y salida
 
-| Criterio | Condición |
-| --- | --- |
-| Entrada | El cambio compila (`pnpm build` y `npm run build`) y está en un PR hacia `main`. |
-| Aceptación de un caso | El resultado obtenido coincide con el esperado del caso. |
-| Aceptación del PR | Pasan los 4 jobs del CI (unitarias, integración y seguridad, E2E y build del frontend). Si alguno falla, el PR no se fusiona. |
-| Cobertura mínima | Al menos 80 % de líneas y de funciones en las pruebas unitarias. |
-| Defectos | No queda abierto ningún defecto de severidad Crítica o Alta. |
-| Salida (entrega) | 100 % de los casos aprobados, despliegue funcionando con las pruebas PD aprobadas y manual de usuario publicado. |
+- Entrada: el cambio compila (`pnpm build` y `npm run build`) y está en un PR hacia `main`.
+- Un caso se acepta cuando el resultado obtenido coincide con el esperado.
+- Un PR se acepta cuando pasan los 4 jobs del CI (unitarias, integración y seguridad, E2E y build del frontend). Si alguno falla, no se fusiona.
+- La cobertura de las pruebas unitarias debe ser de al menos 80 % en líneas y en funciones.
+- No puede quedar abierto ningún defecto de severidad Crítica o Alta.
+- Salida (entrega): 100 % de los casos aprobados, despliegue funcionando con las pruebas PD aprobadas y manual de usuario publicado.
 
 ### 1.7. Responsables
 
-| Integrante | Rol en las pruebas |
-| --- | --- |
-| Yuridia Reyes | Responsable de pruebas: diseño de los casos, ejecución de las pruebas funcionales y registro de defectos. |
-| Ariel Ruacho | Responsable de despliegue y pruebas de producción: configuración de Vercel y Render y pruebas posteriores al despliegue. |
-| Sergio Ortiz | Scrum Master y líder técnico: automatización (Jest, Playwright y CI) y revisión de los PRs. |
-| Luis Astorga | Product Owner: validación de los criterios de aceptación contra los requerimientos. |
+Yuridia Reyes fue la responsable de pruebas: diseñó los casos, ejecutó las pruebas funcionales y registró los defectos. Ariel Ruacho se encargó del despliegue y de las pruebas en producción, con la configuración de Vercel y Render. Sergio Ortiz, como Scrum Master y líder técnico, automatizó las pruebas (Jest, Playwright y CI) y revisó los PRs. Luis Astorga, como Product Owner, validó los criterios de aceptación contra los requerimientos.
 
 ### 1.8. Clasificación de defectos
 
-| Severidad | Criterio |
-| --- | --- |
-| Crítica | Compromete la seguridad, los datos o el dinero: acceso sin permiso, pedidos pagados sin cobro. |
-| Alta | Impide un flujo principal o muestra información incorrecta al usuario. |
-| Media | Falla en un flujo secundario que tiene una alternativa. |
-| Baja | Detalle de validación o de presentación. |
+- Crítica: compromete la seguridad, los datos o el dinero, como un acceso sin permiso o un pedido pagado sin cobro.
+- Alta: impide un flujo principal o muestra información incorrecta al usuario.
+- Media: falla en un flujo secundario que tiene una alternativa.
+- Baja: detalle de validación o de presentación.
 
 Cada defecto se registra como issue con la etiqueta `bug`. Lleva la severidad, los pasos para reproducirlo, el resultado esperado y el obtenido, la causa y la resolución. Se cierra con el PR que lo corrige (`Closes #n`), y cuando es posible se agrega una prueba que lo detectaría si volviera a aparecer.
 
@@ -3488,13 +3423,7 @@ Cada defecto se registra como issue con la etiqueta `bug`. Lleva la severidad, l
 
 Las pruebas unitarias están junto a cada archivo (`src/**/*.spec.ts`). Los repositorios de TypeORM se reemplazan por uno simulado (`src/testing/mock-repository.ts`), así que corren en segundos y sin base de datos.
 
-| Resultado | Valor |
-| --- | --- |
-| Suites | 30 |
-| Pruebas | 310, todas aprobadas |
-| Cobertura de líneas | 92.6 % |
-| Cobertura de funciones | 93.3 % |
-| Cobertura de ramas | 80.8 % |
+Son 30 suites con 310 pruebas, todas aprobadas. La cobertura es de 92.6 % en líneas, 93.3 % en funciones y 80.8 % en ramas.
 
 Qué cubren:
 
@@ -3535,20 +3464,18 @@ Necesita un PostgreSQL local; los datos de conexión se toman de `TEST_DB_*` (po
 
 Cubren los casos de uso principales desde el punto de vista del usuario, incluidos los que pide la rúbrica: autenticación, recuperación de contraseña y rutas protegidas.
 
-| Caso de uso | API (Jest) | Navegador (Playwright) |
-| --- | --- | --- |
-| Registro e inicio de sesión | PI-02, PI-03 | PF-01, PF-02, PF-03 |
-| Verificación en dos pasos (MFA) | PA-01, PA-02 | PF-15 |
-| Multisesión y cierre de sesión | PA-03 a PA-06 | PF-14 |
-| Recuperación de contraseña | PA-07, PA-08, PA-09 | PF-16 |
-| Cambio de contraseña | PA-10 | No aplica |
-| Catálogo y búsqueda | PI-05 | PF-04 |
-| Carrito y compra | PI-08, PI-09, PI-10 | PF-05, PF-06 |
-| Favoritos | PI-11 | PF-07 |
-| Inventario del administrador | PI-06, PI-07 | PF-08, PF-09 |
-| Gestión de pedidos | PI-08 | PF-10 |
-| Rutas protegidas del frontend | No aplica | PF-11, PF-12, PF-13 |
-| Diseño adaptable en celular | No aplica | PF-17 |
+- Registro e inicio de sesión: PI-02 y PI-03 en la API; PF-01, PF-02 y PF-03 en el navegador.
+- Verificación en dos pasos (MFA): PA-01 y PA-02; PF-15.
+- Multisesión y cierre de sesión: PA-03 a PA-06; PF-14.
+- Recuperación de contraseña: PA-07, PA-08 y PA-09; PF-16.
+- Cambio de contraseña: PA-10, solo en la API.
+- Catálogo y búsqueda: PI-05; PF-04.
+- Carrito y compra: PI-08, PI-09 y PI-10; PF-05 y PF-06.
+- Favoritos: PI-11; PF-07.
+- Inventario del administrador: PI-06 y PI-07; PF-08 y PF-09.
+- Gestión de pedidos: PI-08; PF-10.
+- Rutas protegidas del frontend: PF-11, PF-12 y PF-13, solo en el navegador.
+- Diseño adaptable en celular: PF-17, solo en el navegador.
 
 Las pruebas en navegador corren en Chromium de escritorio. La búsqueda y la compra completa se repiten en tamaño celular (Pixel 7), y PF-17 revisa que ninguna página se desborde a lo ancho en tres tamaños de celular, para cubrir el diseño adaptable (RNF-L&F-04). El navegador usa español de México y la zona horaria de Torreón; gracias a eso PF-10 encontró que el panel mostraba la fecha de entrega un día antes (defecto #79).
 
@@ -3565,18 +3492,18 @@ npm run test:e2e    # levanta la API de pruebas y Vite automáticamente
 
 Las pruebas PS-01 a PS-16 (`test/seguridad.e2e-spec.ts`) atacan la API como lo haría alguien malintencionado. Se suman a la matriz de permisos de las pruebas unitarias y a PD-07, que revisa la seguridad en producción.
 
-| Aspecto | Riesgo OWASP | Casos | Qué se comprobó |
-| --- | --- | --- | --- |
-| Autenticación | A07 | PS-01, PS-04, PS-05, PS-06 | 12 rutas responden 401 sin token; el login no revela si el correo existe; se rechazan contraseñas débiles; el sexto intento de login en un minuto responde 429. |
-| Manejo de tokens | A07 | PS-02, PS-03, PA-05, PA-06 | Se rechazan tokens con la firma alterada, firmados con otro secreto, vencidos o con `alg: none`. El logout revoca el token en el servidor y reutilizar un refresh token viejo cierra la sesión. |
-| Autorización | A01 | PS-07, PS-09, `controladores.spec.ts` | Un cliente recibe 403 en 9 rutas de administrador. No puede asignarse el rol admin, cambiar el dueño de un pedido, marcarlo como pagado ni fijar precios. |
-| Protección de recursos (IDOR) | A01 | PS-08 | Pedidos, favoritos y direcciones de otro cliente responden 404, también al intentar pagarlos o modificarlos. |
-| Rutas protegidas del frontend | A01 | PF-11 a PF-14, PD-05 | El panel exige sesión de administrador y un cliente no puede entrar ni con su cuenta. |
-| Datos sensibles | A02 | PS-10 | Las respuestas nunca incluyen hashes de contraseña, secretos de MFA ni tokens. |
-| Inyección SQL | A03 | PS-11, PS-12 | `' OR '1'='1`, `DROP TABLE` y objetos tipo `{ $ne: null }` no alteran las consultas y se rechazan por validación. |
-| XSS | A03 | PS-13 | Un `<script>` se guarda como texto y se responde como JSON; la CSP solo permite scripts propios y Vue escapa el texto al mostrarlo. |
-| CSRF | A01 | PS-16 | La API no usa cookies: la sesión viaja en la cabecera `Authorization`, que el navegador no agrega por su cuenta en una petición de otro sitio. |
-| Configuración | A05 | PS-14, PS-15, PD-07 | Cabeceras de helmet (HSTS, CSP, `nosniff`, `X-Frame-Options`), sin `X-Powered-By`, y CORS solo para el dominio del frontend, tanto en local como en producción. |
+Esto es lo que comprobamos, agrupado por tema:
+
+- Autenticación (A07; PS-01, PS-04, PS-05 y PS-06). 12 rutas responden 401 sin token, el login no revela si el correo existe, se rechazan las contraseñas débiles y el sexto intento de login en un minuto responde 429.
+- Manejo de tokens (A07; PS-02, PS-03, PA-05 y PA-06). Se rechazan tokens con la firma alterada, firmados con otro secreto, vencidos o con `alg: none`. El logout revoca el token en el servidor y reutilizar un refresh token viejo cierra la sesión.
+- Autorización (A01; PS-07, PS-09 y `controladores.spec.ts`). Un cliente recibe 403 en 9 rutas de administrador y no puede asignarse el rol admin, cambiar el dueño de un pedido, marcarlo como pagado ni fijar precios.
+- Recursos ajenos o IDOR (A01; PS-08). Pedidos, favoritos y direcciones de otro cliente responden 404, también al intentar pagarlos o modificarlos.
+- Rutas protegidas del frontend (A01; PF-11 a PF-14 y PD-05). El panel exige sesión de administrador y un cliente no puede entrar ni con su cuenta.
+- Datos sensibles (A02; PS-10). Las respuestas nunca incluyen hashes de contraseña, secretos de MFA ni tokens.
+- Inyección SQL (A03; PS-11 y PS-12). `' OR '1'='1`, `DROP TABLE` y objetos tipo `{ $ne: null }` no alteran las consultas y se rechazan por validación.
+- XSS (A03; PS-13). Un `<script>` se guarda como texto y se responde como JSON; la CSP solo permite scripts propios y Vue escapa el texto al mostrarlo.
+- CSRF (A01; PS-16). La API no usa cookies: la sesión viaja en la cabecera `Authorization`, que el navegador no agrega por su cuenta en una petición de otro sitio.
+- Configuración (A05; PS-14, PS-15 y PD-07). Cabeceras de helmet (HSTS, CSP, `nosniff`, `X-Frame-Options`), sin `X-Powered-By`, y CORS solo para el dominio del frontend, en local y en producción.
 
 La prueba PS-11 encontró que buscar `%` o `_` devolvía todos los productos, porque se interpretaban como comodines de SQL (defecto #76). No permitía modificar datos, pero sí listar más de lo debido; se corrigió escapando esos caracteres.
 
@@ -3597,14 +3524,12 @@ Algunos casos tienen más ejecuciones que casos porque se repiten para varias ru
 
 Ejemplo de un caso:
 
-| Campo | PF-10 |
-| --- | --- |
-| Descripción | El pedido de un cliente llega al panel con su fecha y se marca como entregado. |
-| Precondiciones | Un cliente compró con entrega el 24/12/2026; el navegador está en la zona horaria de Torreón. |
-| Pasos | 1. El administrador abre Pedidos. 2. Abre el detalle del pedido. 3. Cambia el estado a Entregado. |
-| Resultado esperado | La lista muestra "24 dic 2026" y "Apartado"; el detalle, "24 de diciembre de 2026"; la fila cambia a "Entregado". |
-| Resultado obtenido | Primera ejecución: el panel mostraba 23 dic (defecto #79). Después de la corrección: igual al esperado. |
-| Estado | Aprobado |
+- Caso: PF-10. El pedido de un cliente llega al panel con su fecha y se marca como entregado.
+- Precondiciones: un cliente compró con entrega el 24/12/2026 y el navegador está en la zona horaria de Torreón.
+- Pasos: el administrador abre Pedidos, entra al detalle del pedido y cambia el estado a Entregado.
+- Resultado esperado: la lista muestra "24 dic 2026" y "Apartado", el detalle "24 de diciembre de 2026" y la fila cambia a "Entregado".
+- Resultado obtenido: en la primera ejecución el panel mostraba 23 dic (defecto #79). Después de la corrección, igual al esperado.
+- Estado: aprobado.
 
 ## 7. Registro y gestión de defectos
 
@@ -3628,26 +3553,18 @@ Todos los defectos están en GitHub como [issues con la etiqueta `bug`](https://
 | [#84](https://github.com/jruachomartinez-design/Back-end_Floreria/issues/84) | El primer despliegue en Render falla al instalar dependencias | Alta | Primer despliegue | Cerrado | PR #81: versión de pnpm fija e instalación de las herramientas de compilación. |
 | [#86](https://github.com/jruachomartinez-design/Back-end_Floreria/issues/86) | La página de inicio se desborda a lo ancho en celular | Media | Prueba manual del sitio publicado en Android y iPhone | Cerrado | PR de este cambio: la foto de la sección de filosofía no tenía tamaño propio y estiraba la página. Se agregó la prueba PF-17. |
 
-| Severidad | Cantidad | Abiertos |
-| --- | --- | --- |
-| Crítica | 3 | 0 |
-| Alta | 6 | 0 |
-| Media | 4 | 0 |
-| Baja | 2 | 0 |
-| Total | 15 | 0 |
+En total registramos 15 defectos: 3 críticos, 6 de severidad alta, 4 media y 2 baja. Todos están cerrados.
 
 Lo que aprendimos: los tres defectos críticos eran de autorización y los encontramos revisando el código, no usando la aplicación, porque desde la interfaz todo se veía bien. Por eso las pruebas de seguridad atacan la API directamente y no a través de la interfaz. También vimos que varios defectos solo aparecen en condiciones distintas a las de desarrollo: una base vacía (#75), otra zona horaria (#79) o el servidor de producción (#84). Esto nos llevó a usar una base desechable en las pruebas, a fijar la zona horaria del navegador y a agregar las pruebas posteriores al despliegue.
 
 ## 8. CI/CD
 
-El pipeline está en `.github/workflows/ci.yml` y se ejecuta en cada Pull Request hacia `main` y en cada push a `main`.
+El pipeline está en `.github/workflows/ci.yml` y se ejecuta en cada Pull Request hacia `main` y en cada push a `main`. Tiene cuatro jobs:
 
-| Job | Qué hace | Evidencia |
-| --- | --- | --- |
-| Backend (build y pruebas) | Instala con `pnpm install --frozen-lockfile`, compila y ejecuta las 310 pruebas unitarias con cobertura. | Artefacto `cobertura-backend` con el reporte HTML. |
-| Integración y seguridad | Levanta un contenedor de PostgreSQL 16, aplica las migraciones y ejecuta las 58 pruebas PI, PA y PS. | Log del job. |
-| E2E en navegador | Levanta PostgreSQL, la API de pruebas y Vite, e instala Chromium para ejecutar las 19 pruebas de Playwright. | Artefacto `reporte-playwright` con capturas, videos y trazas. |
-| Frontend (build) | `npm ci` y compilación de producción de Vite. | Log del job. |
+1. Backend: instala con `pnpm install --frozen-lockfile`, compila y ejecuta las 310 pruebas unitarias con cobertura. Guarda el reporte HTML como artefacto (`cobertura-backend`).
+2. Integración y seguridad: levanta un contenedor de PostgreSQL 16, aplica las migraciones y ejecuta las 58 pruebas PI, PA y PS.
+3. E2E en navegador: levanta PostgreSQL, la API de pruebas y Vite, e instala Chromium para ejecutar las 19 pruebas de Playwright. Guarda capturas, videos y trazas en el artefacto `reporte-playwright`.
+4. Frontend: `npm ci` y compilación de producción con Vite.
 
 La entrega continua funciona así:
 
@@ -3662,28 +3579,20 @@ Así lo comprobamos el 6 de diciembre: al fusionar el PR #81, el CI pasó y Rend
 
 ## 9. Despliegue en producción
 
-| Componente | Servicio | Detalle |
-| --- | --- | --- |
-| Frontend | Vercel (plan Hobby) | Compila `frontend/` con Vite y lo sirve desde su CDN. `frontend/vercel.json` reescribe todas las rutas a `index.html` para que Vue Router funcione al recargar. |
-| Backend | Render (plan gratuito, Oregón) | Node 22. Se configura con el blueprint `render.yaml`. |
-| Base de datos | Aiven PostgreSQL | La misma instancia del equipo, con conexión SSL verificada con el certificado de la CA. |
+El frontend está en Vercel (plan Hobby), que compila `frontend/` con Vite y lo sirve desde su CDN; `frontend/vercel.json` reescribe todas las rutas a `index.html` para que Vue Router funcione al recargar. El backend está en Render (plan gratuito, región Oregón) con Node 22 y se configura con el blueprint `render.yaml`. La base de datos es la misma instancia de Aiven PostgreSQL del equipo, con conexión SSL verificada con el certificado de la CA.
 
 HTTPS: Vercel y Render emiten y renuevan los certificados TLS automáticamente, y las dos URLs redirigen de HTTP a HTTPS (308 en Vercel y 301 en Render). Además, la API envía `Strict-Transport-Security` para que el navegador use siempre HTTPS. Lo verifica la prueba PD-02.
 
 Variables de entorno. Ningún secreto está en el repositorio; los valores se capturan en el panel de cada servicio:
 
-| Servicio | Variable | Origen del valor |
-| --- | --- | --- |
-| Render | `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME` | Capturadas en el panel (`sync: false`). |
-| Render | `DB_SSL=true`, `DB_CA_CERT=/etc/secrets/ca.crt` | En `render.yaml`. El certificado se sube como Secret File. |
-| Render | `JWT_SECRET`, `JWT_REFRESH_SECRET` | Las genera Render al crear el servicio (`generateValue`). Nadie del equipo las conoce. |
-| Render | `MFA_ENCRYPTION_KEY` | Capturada en el panel. Es la misma del equipo, porque la base es compartida y los secretos de MFA se cifran con ella. |
-| Render | `FRONTEND_URL` | `https://floreria-zantedeschia.vercel.app`. Es el único origen que acepta CORS. |
-| Render | `STRIPE_SECRET_KEY` | Llave de prueba (`sk_test_`); el backend rechaza llaves reales. |
-| Render | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Datos de Brevo (`smtp-relay.brevo.com`, puerto `2525`). La llave SMTP se captura en el panel y el remitente es el correo de la florería, verificado en Brevo. |
-| Render | `NODE_ENV=production`, `NODE_VERSION=22` | En `render.yaml`. |
-| Vercel | `VITE_API_URL` | `https://floreria-backend-yblr.onrender.com`. |
-| Vercel | `VITE_STRIPE_PUBLIC_KEY` | Llave publicable de Stripe (`pk_test_`), que está hecha para ser pública. |
+- Conexión a la base (`DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME`): capturadas en el panel de Render (`sync: false`). `DB_SSL=true` y `DB_CA_CERT=/etc/secrets/ca.crt` están en `render.yaml`, y el certificado se sube como Secret File.
+- `JWT_SECRET` y `JWT_REFRESH_SECRET`: las genera Render al crear el servicio (`generateValue`), así que nadie del equipo las conoce.
+- `MFA_ENCRYPTION_KEY`: capturada en el panel. Es la misma del equipo, porque la base es compartida y los secretos de MFA se cifran con ella.
+- `FRONTEND_URL`: `https://floreria-zantedeschia.vercel.app`, el único origen que acepta CORS.
+- `STRIPE_SECRET_KEY`: llave de prueba (`sk_test_`); el backend rechaza llaves reales.
+- Correo (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`): datos de Brevo (`smtp-relay.brevo.com`, puerto `2525`). La llave SMTP se captura en el panel y el remitente es el correo de la florería, verificado en Brevo.
+- `NODE_ENV=production` y `NODE_VERSION=22`: en `render.yaml`.
+- En Vercel solo hay dos: `VITE_API_URL` (`https://floreria-backend-yblr.onrender.com`) y `VITE_STRIPE_PUBLIC_KEY`, la llave publicable de Stripe (`pk_test_`), que está hecha para ser pública.
 
 Correo. Al principio pensamos usar Gmail, pero desde septiembre de 2025 el plan gratuito de Render bloquea la salida por los puertos de correo 25, 465 y 587, que son los únicos que ofrece Gmail. Por eso usamos Brevo, un servicio de correo con plan gratuito de 300 correos al día que también acepta el puerto 2525, que Render no bloquea. No hubo que cambiar código: `MailService` ya enviaba por SMTP y solo se configuraron las variables. El 6 de diciembre comprobamos que el correo de recuperación de contraseña llega al buzón y que el enlace funciona.
 
@@ -3691,9 +3600,9 @@ El primer despliegue falló al instalar dependencias, porque Render descargó un
 
 Evidencias de funcionamiento:
 
-| Sitio publicado | Estado de la API (`/health`) |
-| --- | --- |
-| ![Catálogo en producción](docs/img/30-produccion-catalogo.png) | ![Respuesta de /health en producción](docs/img/31-produccion-health.png) |
+![Catálogo en producción](docs/img/30-produccion-catalogo.png)
+
+![Respuesta de /health en producción](docs/img/31-produccion-health.png)
 
 Las pruebas posteriores al despliegue (PD-01 a PD-07, en `frontend/e2e/produccion/`) pasaron 14 de 14 el 6 de diciembre de 2026. Solo leen datos, para no llenar la base real con cuentas o pedidos de prueba.
 
@@ -3701,14 +3610,12 @@ Limitación: en el plan gratuito, Render apaga el servicio tras 15 minutos sin v
 
 ## 10. Monitoreo y logging
 
-| Mecanismo | Implementación | Qué permite detectar |
-| --- | --- | --- |
-| Registro de peticiones | `src/common/request-logger.middleware.ts` escribe una línea por petición: método, ruta, estado, duración, IP y usuario. | Accesos, rutas lentas e intentos de acceso. |
-| Niveles de log | `error` para respuestas 5xx; `warn` para 401, 403 y 429; `log` para el resto. | Filtrar los errores y los intentos de acceso no autorizado o de fuerza bruta. |
-| Endpoint de salud | `GET /health` ejecuta `SELECT 1` en la base y responde `status`, `database`, `uptime_s` y `timestamp`. Si la base no responde, devuelve 503. | Caídas del servidor o pérdida de conexión con la base. |
-| Health check de Render | `healthCheckPath: /health` en `render.yaml`. | Render reinicia el servicio si deja de responder y no publica una versión que falle al arrancar. |
-| Logs y métricas de Render | Pestañas Logs y Metrics del servicio. | Buscar en los logs y ver CPU, memoria y tráfico. |
-| Errores no controlados | NestJS responde un 500 genérico sin detalles internos y registra el error completo en el log. | Fallas inesperadas sin exponer información al usuario. |
+- Registro de peticiones: `src/common/request-logger.middleware.ts` escribe una línea por petición con método, ruta, estado, duración, IP y usuario. Con eso vemos accesos, rutas lentas e intentos de acceso.
+- Niveles de log: `error` para respuestas 5xx, `warn` para 401, 403 y 429, y `log` para el resto. Así se pueden filtrar los errores y los intentos de acceso no autorizado o de fuerza bruta.
+- Endpoint de salud: `GET /health` ejecuta `SELECT 1` en la base y responde `status`, `database`, `uptime_s` y `timestamp`. Si la base no responde, devuelve 503.
+- Health check de Render (`healthCheckPath: /health` en `render.yaml`): Render reinicia el servicio si deja de responder y no publica una versión que falle al arrancar.
+- Logs y métricas de Render: en las pestañas Logs y Metrics del servicio se puede buscar en los logs y ver CPU, memoria y tráfico.
+- Errores no controlados: NestJS responde un 500 genérico sin detalles internos y registra el error completo en el log.
 
 Para no exponer datos sensibles, el registro no guarda cuerpos ni cabeceras de las peticiones, así que no quedan contraseñas ni tokens en los logs. El health check de Render llega cada pocos segundos, así que no se registra salvo que falle, para que no tape el resto del log.
 
@@ -3733,24 +3640,11 @@ El manual está en [docs/manual-de-usuario.md](docs/manual-de-usuario.md), con c
 - los flujos del administrador: panel, inventario, categorías, pedidos y cuenta;
 - los problemas comunes y su solución.
 
-| Rol | Correo | Contraseña |
-| --- | --- | --- |
-| Cliente de demostración | `cliente.demo@example.com` | `Demo2026Flores` |
-| Administrador | Se entrega al docente por separado | Se entrega al docente por separado |
-
-La cuenta de administrador no se publica porque el repositorio es público y daría acceso al panel de producción.
+Para probar la tienda se puede usar el cliente de demostración `cliente.demo@example.com` con la contraseña `Demo2026Flores`. La cuenta de administrador se la entregamos al docente por separado; no la publicamos porque el repositorio es público y daría acceso al panel de producción.
 
 ## 12. Resultados y pendientes
 
-| Criterio | Resultado |
-| --- | --- |
-| Pruebas unitarias | 310 aprobadas, 92.6 % de líneas y 93.3 % de funciones |
-| Integración, autenticación y seguridad | 58 aprobadas |
-| E2E en navegador | 19 aprobadas |
-| Posteriores al despliegue | 14 aprobadas |
-| Defectos | 15 registrados, 15 cerrados |
-| CI/CD | 4 jobs por PR, despliegue automático en Render y Vercel |
-| Producción | En línea con HTTPS, logging, endpoint de salud y envío de correos |
+Al cierre de la unidad pasan las 310 pruebas unitarias (92.6 % de líneas y 93.3 % de funciones), las 58 de integración, autenticación y seguridad, las 19 en navegador y las 14 posteriores al despliegue. Registramos 15 defectos y todos están cerrados. El CI corre 4 jobs en cada PR y el despliegue a Render y Vercel es automático. La aplicación está en línea con HTTPS, logging, endpoint de salud y envío de correos.
 
 Pendientes:
 
